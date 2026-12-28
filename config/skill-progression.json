@@ -1,0 +1,12 @@
+{
+  "progression": [
+    { "maxValue": 4, "cost": 1 },
+    { "maxValue": 7, "cost": 2 },
+    { "maxValue": 9, "cost": 3 },
+    { "maxValue": 10, "cost": 4 }
+  ],
+  "belowOnePenalty": -3,
+  "defaultDifficulty": 1,
+  "stressStatIds": ["stat.intellect", "stat.will", "stat.charisma"],
+  "hint": "Навыки, привязанные к этим характеристикам, получают штраф от стресса"
+}

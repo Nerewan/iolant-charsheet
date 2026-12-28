@@ -1,0 +1,20 @@
+# Сборка и зависимости
+node_modules/
+.obsidian/plugins/charsheet-dev/main.js
+
+# Данные персонажей — личные, в репозиторий не попадают
+.obsidian/plugins/*/data/
+
+# Установленная копия плагина: собирается `npm run deploy`
+.obsidian/plugins/iolanta-charsheet/
+
+# Состояние рабочего пространства Obsidian (меняется при каждом открытии)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache/
+.trash/
+
+# Мусор ОС
+.DS_Store
+Thumbs.db
+*.log

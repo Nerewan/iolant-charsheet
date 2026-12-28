@@ -1,0 +1,10 @@
+{
+  "types": [
+    { "id": "K", "name": "Клинковое", "statId": "stat.reflexes", "skillId": "skill.blades", "fencing": true },
+    { "id": "X", "name": "Холодное", "statId": "stat.reflexes", "skillId": "skill.coldWeapon", "fencing": true },
+    { "id": "O", "name": "Огнестрельное", "statId": "stat.reflexes", "skillId": "skill.firearms", "fencing": false },
+    { "id": "D", "name": "Дальнобойное", "statId": "stat.reflexes", "skillId": "skill.bow", "fencing": false },
+    { "id": "U", "name": "Рукопашное", "statId": "stat.reflexes", "skillId": "skill.unarmed", "fencing": true }
+  ],
+  "fencingSkillIds": ["skill.fencing.1", "skill.fencing.2"]
+}

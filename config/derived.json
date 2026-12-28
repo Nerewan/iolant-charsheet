@@ -1,0 +1,10 @@
+{
+  "derived": [
+    { "id": "derived.energy", "name": "Энергия", "label": "Тел×2", "source": "stat:stat.constitution", "op": "mul", "factor": 2, "round": "floor", "hint": "Телосложение × 2. Затрачивается на каст заклинаний, восстанавливается по 1 ед. в 4 часа. У жреца заменяется на ОБМ", "priestAlternative": true },
+    { "id": "derived.ap", "name": "ОД", "label": "Подв/2", "source": "stat:stat.mobility", "op": "div", "factor": 2, "round": "floor", "hint": "Очки действия: сколько действий в раунд может выполнить персонаж" },
+    { "id": "derived.run", "name": "Бег", "label": "Подв×3", "source": "stat:stat.mobility", "op": "mul", "factor": 3, "round": "none", "hint": "Бег в метрах за раунд" },
+    { "id": "derived.jump", "name": "Прыжок", "label": "Бег/4", "source": "derived:derived.run", "op": "div", "factor": 4, "round": "floor", "hint": "Прыжок в метрах" },
+    { "id": "derived.carry", "name": "Перенос", "label": "Тел×10", "source": "stat:stat.constitution", "op": "mul", "factor": 10, "round": "none", "hint": "Сколько можно нести на себе тяжести, кг" },
+    { "id": "derived.lift", "name": "Подъём", "label": "Тел×40", "source": "stat:stat.constitution", "op": "mul", "factor": 40, "round": "none", "hint": "Подъём «на раз», кг" }
+  ]
+}

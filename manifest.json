@@ -1,0 +1,9 @@
+{
+  "id": "charsheet-dev",
+  "name": "Хроники Иоланта — лист персонажа",
+  "version": "0.1.0",
+  "minAppVersion": "1.15.1",
+  "description": "Лист персонажа для кастомных правил «Хроники Иоланта».",
+  "author": "CharsheetDev",
+  "isDesktopOnly": false
+}

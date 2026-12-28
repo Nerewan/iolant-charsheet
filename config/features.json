@@ -1,0 +1,16 @@
+{
+  "features": [
+    {
+      "id": "feature.destreza",
+      "name": "Дестреза",
+      "description": "Стиль фехтования. Навык «Фехтование», тип оружия — клинковое (К).",
+      "bonuses": [
+        { "label": "Финт", "value": 1, "kind": "note" },
+        { "label": "Контрудар", "value": 2, "kind": "note" },
+        { "label": "Быстрая атака", "value": 3, "kind": "note" },
+        { "label": "Быстрая атака: Защита", "value": -3, "kind": "note" },
+        { "label": "Блок-Удар", "value": 2, "kind": "note" }
+      ]
+    }
+  ]
+}

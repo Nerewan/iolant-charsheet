@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { computeArmor } from "../src/calc/armor.ts";
+import { computeDerived } from "../src/calc/derived.ts";
+import { computeMtt } from "../src/calc/mtt.ts";
+import { computeSkillCheck, computeWeaponCheck, weaponHint } from "../src/calc/skills.ts";
+import { computeStats } from "../src/calc/stats.ts";
+import { stressPenalty } from "../src/calc/stress.ts";
+import { computeWounds } from "../src/calc/wounds.ts";
+import { defaultCharacter, defaultEquipmentItem } from "../src/model/character.ts";
+import { BUNDLED_CONFIG } from "../src/config/index.ts";
+import type { Character, ConfigBundle } from "../src/model/types.ts";
+
+const config = BUNDLED_CONFIG;
+
+function makeCharacter(overrides: (char: Character) => void = () => {}): Character {
+  const char = defaultCharacter("test", "Тест", config as ConfigBundle);
+  for (const id of Object.keys(char.stats)) char.stats[id] = 5;
+  overrides(char);
+  return char;
+}
+
+function skillId(char: Character, name: string): string {
+  const skill = char.skills.find((entry) => entry.name === name);
+  assert.ok(skill, `навык «${name}» должен быть в персонаже по умолчанию`);
+  return skill.id;
+}
+
+test("характеристики: итог = база + бонусы особенности", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 6;
+    c.features.push({
+      id: "f",
+      name: "Ловкач",
+      description: "",
+      bonuses: [{ label: "Рефлексы", value: 2, kind: "stat", targetId: "stat.reflexes" }],
+    });
+  });
+  const stats = computeStats(char, config);
+  assert.equal(stats["stat.reflexes"].base, 6);
+  assert.equal(stats["stat.reflexes"].bonus, 2);
+  assert.equal(stats["stat.reflexes"].total, 8);
+});
+
+test("производные: энергия, ОД, бег, прыжок, перенос, подъём", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.constitution"] = 5;
+    c.stats["stat.mobility"] = 4;
+  });
+  const derived = computeDerived(config, computeStats(char, config));
+  const byId = new Map(derived.map((entry) => [entry.def.id, entry.value]));
+  assert.equal(byId.get("derived.energy"), 10);
+  assert.equal(byId.get("derived.ap"), 2);
+  assert.equal(byId.get("derived.run"), 12);
+  assert.equal(byId.get("derived.jump"), 3);
+  assert.equal(byId.get("derived.carry"), 50);
+  assert.equal(byId.get("derived.lift"), 200);
+});
+
+test("ОБ: слои брони складываются через корень k-й степени", () => {
+  const char = makeCharacter((c) => {
+    const cuirass = defaultEquipmentItem("Кираса", "armor", config);
+    cuirass.place = "V";
+    cuirass.armor!.layer = 1;
+    cuirass.armor!.ob["zone.chest"] = 22;
+    const gambeson = defaultEquipmentItem("Поддоспешник", "armor", config);
+    gambeson.place = "V";
+    gambeson.armor!.layer = 2;
+    gambeson.armor!.ob["zone.chest"] = 9;
+    c.equipment.push(cuirass, gambeson);
+  });
+  const armor = computeArmor(char, config);
+  assert.equal(armor["zone.chest"].total, 25);
+  assert.equal(armor["zone.chest"].layers.length, 2);
+  assert.equal(armor["zone.head"].total, 0);
+});
+
+test("ОБ: третий слой — кубический корень", () => {
+  const char = makeCharacter((c) => {
+    c.equipment.push(
+      makeArmor("Первый", 1, 8),
+      makeArmor("Второй", 2, 4),
+      makeArmor("Третий", 3, 27),
+    );
+  });
+  const armor = computeArmor(char, config);
+  assert.equal(armor["zone.chest"].total, 8 + 2 + 3);
+});
+
+function makeArmor(name: string, layer: number, ob: number) {
+  const item = defaultEquipmentItem(name, "armor", config);
+  item.place = "V";
+  item.armor!.layer = layer;
+  item.armor!.ob["zone.chest"] = ob;
+  return item;
+}
+
+test("МТТ: сумма модификаторов выводится как -N", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.constitution"] = 5;
+    c.info.level = 1;
+    c.mtt.feature = 1;
+    c.mtt.item = 1;
+    c.mtt.gm = 0;
+  });
+  const mtt = computeMtt(char, config, computeStats(char, config));
+  assert.equal(mtt.cons, -2, "таблица телосложения 5-6 → -2");
+  assert.equal(mtt.level, config.mtt.level[0]?.value ?? 0);
+  assert.equal(mtt.total, mtt.cons + mtt.level + 1 + 1);
+});
+
+test("МТТ: ручное переопределение важнее расчёта", () => {
+  const char = makeCharacter((c) => {
+    c.mtt.override = -7;
+  });
+  const mtt = computeMtt(char, config, computeStats(char, config));
+  assert.equal(mtt.total, -7);
+});
+
+test("ранения: стадия и ОГЛШ считаются по числу зачёркнутых ячеек", () => {
+  const char = makeCharacter();
+  const cells = config.wounds.cellsPerStage;
+  assert.equal(computeWounds(char, config).stage.oglsh, 0);
+  for (let i = 0; i < cells; i += 1) char.wounds[i] = true;
+  const second = computeWounds(char, config);
+  assert.equal(second.stageIndex, 1);
+  assert.equal(second.oglsh, config.wounds.stages[1].oglsh);
+});
+
+test("рана: все ячейки зачёркнуты — последняя стадия", () => {
+  const char = makeCharacter();
+  char.wounds = char.wounds.map(() => true);
+  const state = computeWounds(char, config);
+  assert.equal(state.stageIndex, config.wounds.stages.length - 1);
+  assert.equal(state.oglsh, config.wounds.stages[config.wounds.stages.length - 1].oglsh);
+});
+
+test("навык: предварительная сумма = характеристика + навык", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 6;
+    const blades = c.skills.find((s) => s.id === skillId(c, "Клинки"));
+    assert.ok(blades);
+    blades.value = 7;
+  });
+  const blades = char.skills.find((s) => s.id === skillId(char, "Клинки"))!;
+  const stats = computeStats(char, config);
+  const check = computeSkillCheck(char, blades, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.preSum, 13);
+});
+
+test("навык: значение ниже 1 даёт штраф -3", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 5;
+    const blades = c.skills.find((s) => s.id === skillId(c, "Клинки"))!;
+    blades.value = -2;
+  });
+  const blades = char.skills.find((s) => s.id === skillId(char, "Клинки"))!;
+  const stats = computeStats(char, config);
+  const check = computeSkillCheck(char, blades, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.valuePenalty, config.progression.belowOnePenalty);
+  assert.equal(check.preSum, 5 - 2 + config.progression.belowOnePenalty);
+});
+
+test("навык: оглушение от ранений вычитается из суммы", () => {
+  const char = makeCharacter();
+  const blades = char.skills.find((s) => s.id === skillId(char, "Клинки"))!;
+  const stats = computeStats(char, config);
+  const plain = computeSkillCheck(char, blades, { config, stats, stress: 0, oglsh: 0 });
+  const wounded = computeSkillCheck(char, blades, { config, stats, stress: 0, oglsh: 3 });
+  assert.equal(plain.preSum - wounded.preSum, 3);
+});
+
+test("стресс: штраф только для навыков Интеллекта, Силы воли, Харизмы", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.will"] = 5;
+    c.resources.stress = 8;
+  });
+  const stats = computeStats(char, config);
+  const willSkill = char.skills.find((s) => s.groupId === "group.will")!;
+  const reflexSkill = char.skills.find((s) => s.groupId === "group.reflexes")!;
+  assert.equal(computeSkillCheck(char, willSkill, { config, stats, stress: 8, oglsh: 0 }).stress, -1);
+  assert.equal(computeSkillCheck(char, reflexSkill, { config, stats, stress: 8, oglsh: 0 }).stress, 0);
+});
+
+test("стресс: границы диапазонов", () => {
+  assert.equal(stressPenalty(5, 5), 0);
+  assert.equal(stressPenalty(6, 5), -1);
+  assert.equal(stressPenalty(10, 5), -1);
+  assert.equal(stressPenalty(11, 5), -2);
+  assert.equal(stressPenalty(15, 5), -2);
+  assert.equal(stressPenalty(16, 5), -2);
+});
+
+test("фехтование в формулах — половина с округлением вниз", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 6;
+    c.skills.find((s) => s.id === skillId(c, "Клинки"))!.value = 7;
+    c.skills.find((s) => s.id === "skill.fencing.1")!.value = 7;
+  });
+  const fencing = char.skills.find((s) => s.id === "skill.fencing.1")!;
+  const stats = computeStats(char, config);
+  const check = computeSkillCheck(char, fencing, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.formulaValue, 3);
+  assert.equal(check.preSum, 6 + 3);
+});
+
+test("оружие: бонус к броску = рефлексы + клинки + ½ фехтования + точность", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 6;
+    c.skills.find((s) => s.id === "skill.blades")!.value = 7;
+    c.skills.find((s) => s.id === "skill.fencing.1")!.value = 7;
+    const sword = defaultEquipmentItem("Меч", "weapon", config);
+    sword.place = "V";
+    sword.weapon!.typeId = "K";
+    sword.weapon!.accuracy = 3;
+    c.equipment.push(sword);
+  });
+  const sword = char.equipment.find((item) => item.kind === "weapon")!;
+  const stats = computeStats(char, config);
+  const check = computeWeaponCheck(char, sword, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.total, 6 + 7 + 3 + 3);
+  assert.match(weaponHint(check), /Итого до куба: 19/);
+});
+
+test("оружие: «Фехтовальное» даёт +1 из конфига бонусов", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 5;
+    c.skills.find((s) => s.id === "skill.blades")!.value = 5;
+    c.skills.find((s) => s.id === "skill.fencing.1")!.value = 0;
+    const sword = defaultEquipmentItem("Рапира", "weapon", config);
+    sword.place = "V";
+    sword.weapon!.typeId = "K";
+    sword.weapon!.bonusIds = ["bonus.fencing"];
+    c.equipment.push(sword);
+  });
+  const sword = char.equipment.find((item) => item.kind === "weapon")!;
+  const stats = computeStats(char, config);
+  const check = computeWeaponCheck(char, sword, { config, stats, stress: 0, oglsh: 0 });
+  const fencingBonus = config.weaponBonuses.bonuses.find((b) => b.id === "bonus.fencing");
+  assert.ok(fencingBonus);
+  assert.equal(check.total, 5 + 5 + fencingBonus.checkBonus);
+});
+
+test("оружие: переопределение навыка и характеристики на экземпляре", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 4;
+    c.stats["stat.intellect"] = 9;
+    c.skills.find((s) => s.id === "skill.blades")!.value = 1;
+    c.skills.find((s) => s.id === "skill.bow")!.value = 3;
+    const bow = defaultEquipmentItem("Лук", "weapon", config);
+    bow.place = "V";
+    bow.weapon!.typeId = "D";
+    bow.weapon!.override = { statId: "stat.intellect", skillId: "skill.bow", fencing: false };
+    c.equipment.push(bow);
+  });
+  const bow = char.equipment.find((item) => item.kind === "weapon")!;
+  const stats = computeStats(char, config);
+  const check = computeWeaponCheck(char, bow, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.total, 12);
+});
+
+test("оружие: оглушение вычитается из бонуса к броску", () => {
+  const char = makeCharacter();
+  const dagger = defaultEquipmentItem("Кинжал", "weapon", config);
+  dagger.place = "V";
+  char.equipment.push(dagger);
+  const stats = computeStats(char, config);
+  const plain = computeWeaponCheck(char, dagger, { config, stats, stress: 0, oglsh: 0 });
+  const wounded = computeWeaponCheck(char, dagger, { config, stats, stress: 0, oglsh: 4 });
+  assert.equal(plain.total - wounded.total, 4);
+});

@@ -1,0 +1,15 @@
+{
+  "cellsPerStage": 5,
+  "stages": [
+    { "id": "stage.light", "name": "Лёгкая", "oglsh": 0 },
+    { "id": "stage.serious", "name": "Серьёзная", "oglsh": 1 },
+    { "id": "stage.critical", "name": "Критическая", "oglsh": 2 },
+    { "id": "stage.death0", "name": "Смерть 0", "oglsh": 3 },
+    { "id": "stage.death1", "name": "Смерть 1", "oglsh": 4 },
+    { "id": "stage.death2", "name": "Смерть 2", "oglsh": 5 },
+    { "id": "stage.death3", "name": "Смерть 3", "oglsh": 6 },
+    { "id": "stage.death4", "name": "Смерть 4", "oglsh": 7 },
+    { "id": "stage.death5", "name": "Смерть 5", "oglsh": 8 },
+    { "id": "stage.death6", "name": "Смерть 6", "oglsh": 9 }
+  ]
+}
