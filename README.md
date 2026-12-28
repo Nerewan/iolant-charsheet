@@ -44,7 +44,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 | Команда | Что делает |
 |---|---|
 | `npm run typecheck` | проверка типов (`tsc --noEmit`) |
-| `npm test` | тесты расчётов (`node --test`, чистые функции из `src/calc`) |
+| `npm test` | тесты расчётов и документации (`node --test`) |
 | `npm run build` | typecheck + сборка `main.js` (esbuild, production) |
 | `npm run deploy` | `build` + выкладка в `.obsidian/plugins/iolanta-charsheet/` |
 | `npm run dev` | сборка в режиме watch |
@@ -104,6 +104,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 |---|---|
 | `src/` | исходники (TypeScript), сборка esbuild в один `main.js` |
 | `tests/calc.test.ts` | тесты расчётов на `node:test` |
+| `tests/docs.test.ts` | тесты документации: ссылки на конфиги, запрет копий таблиц, размер `AGENTS.md` |
 | `scripts/deploy.mjs` | выкладка собранного плагина в боевую папку |
 | `docs/blank/` | растровые копии всех 4 страниц бланка `Charsheet_6_v16.pdf` (эталон вёрстки) |
 | `docs/rules/` | правила и смыслы по листам (`sheet-1.md` … `sheet-4.md`), без дублей таблиц |
