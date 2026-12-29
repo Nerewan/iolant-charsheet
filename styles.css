@@ -2,80 +2,61 @@
    Вёрстка повторяет бланк Charsheet_6_v16.pdf: лист A4, светлая бумага, серые панели,
    тёмные плашки заголовков, каллиграфические надписи и таблицы в тонких рамках. */
 
-/* ---------- Шрифты (OFL, кириллица + латиница) ---------- */
+/* ---------- Шрифты (Cormorant Unicase, OFL, кириллица + латиница) ---------- */
 
 @font-face {
-  font-family: "Iolanta Script";
+  font-family: "Iolanta Unicase";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("assets/fonts/marck-script-cyr.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-cyr-400.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 @font-face {
-  font-family: "Iolanta Script";
+  font-family: "Iolanta Unicase";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("assets/fonts/marck-script-latin.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-latin-400.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
     U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "Iolanta Serif";
+  font-family: "Iolanta Unicase";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 600;
   font-display: swap;
-  src: url("assets/fonts/pt-serif-cyr-400.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-cyr-600.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 @font-face {
-  font-family: "Iolanta Serif";
+  font-family: "Iolanta Unicase";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 600;
   font-display: swap;
-  src: url("assets/fonts/pt-serif-latin-400.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-latin-600.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
     U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-  font-family: "Iolanta Serif";
+  font-family: "Iolanta Unicase";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("assets/fonts/pt-serif-cyr-700.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-cyr-700.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 @font-face {
-  font-family: "Iolanta Serif";
+  font-family: "Iolanta Unicase";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("assets/fonts/pt-serif-latin-700.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Iolanta Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("assets/fonts/pt-serif-cyr-italic.woff2") format("woff2");
-  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-
-@font-face {
-  font-family: "Iolanta Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("assets/fonts/pt-serif-latin-italic.woff2") format("woff2");
+  src: url("assets/fonts/cormorant-unicase-latin-700.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
     U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -92,8 +73,8 @@
   --cs-line-soft: rgba(29, 29, 27, 0.26);
   --cs-bar: #6a6b6a;
   --cs-bar-ink: #f7f6f2;
-  --cs-title: "Iolanta Script", "Segoe Script", "Bradley Hand", cursive;
-  --cs-body: "Iolanta Serif", "PT Serif", Georgia, "Times New Roman", serif;
+  --cs-title: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;
+  --cs-body: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;
   --cs-positive: #2f6b39;
   --cs-negative: #9c2b26;
   --cs-page-w: 794px;
@@ -638,10 +619,11 @@
 }
 
 .cs-table-head > span {
-  padding: 2px 3px;
-  font-size: 7.5px;
+  padding: 2px 2px;
+  font-size: 7px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--cs-ink-soft);
   text-align: center;
   border-right: 1px solid var(--cs-line-soft);
@@ -816,8 +798,9 @@
 
 .cs-square-label {
   font-size: 7px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--cs-ink-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -874,41 +857,35 @@
   color: var(--cs-ink);
 }
 
-.cs-fate-cell {
-  box-sizing: border-box;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  width: 100%;
-  height: 28px;
-}
+/* Кубы судьбы — в левом поле, верх по плашке «Характеристики» */
 
-.cs-fate-dice {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  align-items: center;
-  width: 11px;
-  flex: 0 0 auto;
+.cs-fate-rail {
+  position: absolute;
+  top: 137px;
+  left: 24px;
+  transform: translateX(-50%);
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(38, 22px);
+  grid-auto-columns: 22px;
+  gap: 2px 1px;
+  pointer-events: none;
 }
 
 .cs-die {
-  width: 11px;
-  height: 11px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   color: #fff;
-  font-size: 6px;
+  font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   border: 1px solid rgba(0, 0, 0, 0.4);
   user-select: none;
-}
-
-.cs-die-empty {
-  color: rgba(29, 29, 27, 0.3);
-  font-size: 9px;
+  pointer-events: auto;
 }
 
 /* Зоны поражения: тёмная плашка-подпись и 12 ячеек в одной строке */
@@ -1951,19 +1928,68 @@ input.cs-event-text {
   align-items: center;
 }
 
+/* Модальное окно «Судьба» — в стиле листа, независимо от темы Obsidian. */
+
+.cs-fate-modal {
+  --cs-paper: #f1f0ec;
+  --cs-paper-2: #dcdbd6;
+  --cs-cell: #fbfaf7;
+  --cs-ink: #1d1d1b;
+  --cs-ink-soft: #4b4b45;
+  --cs-line: rgba(29, 29, 27, 0.62);
+  --cs-line-soft: rgba(29, 29, 27, 0.26);
+  --cs-bar: #6a6b6a;
+  --cs-bar-ink: #f7f6f2;
+  --cs-title: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;
+  --cs-body: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;
+  padding: 0;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  font-family: var(--cs-body);
+}
+
+.cs-fate-card {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 14px 16px 12px;
+}
+
+.cs-fate-modal .cs-bar {
+  margin-bottom: 6px;
+}
+
+.cs-fate-summary {
+  padding: 2px 2px 8px;
+  font-size: 11px;
+  color: var(--cs-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-fate-summary--full {
+  color: #9c2b26;
+  font-weight: 600;
+}
+
 .cs-fate-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
+  gap: 2px;
+  margin-top: 4px;
 }
 
 .cs-fate-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 26px 44px 26px;
+  grid-template-columns: 24px minmax(0, 1fr) 26px 46px 26px;
   gap: 6px;
   align-items: center;
-  font-size: 0.9em;
+  min-height: 30px;
+  border-top: 1px solid var(--cs-line-soft);
+  font-size: 11.5px;
+}
+
+.cs-fate-row--fate {
+  grid-template-columns: minmax(0, 1fr) 26px 76px 26px;
+  padding-top: 2px;
 }
 
 .cs-fate-name {
@@ -1974,11 +2000,12 @@ input.cs-event-text {
 }
 
 .cs-fate-dot {
+  box-sizing: border-box;
   width: 22px;
   height: 22px;
   border-radius: 50%;
   color: #fff;
-  font-size: 0.7em;
+  font-size: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1987,7 +2014,82 @@ input.cs-event-text {
 
 .cs-fate-count {
   text-align: center;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.cs-fate-step {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-cell);
+  color: var(--cs-ink);
+  font-family: var(--cs-title);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.cs-fate-step:hover:not(:disabled) {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--cs-line-soft);
+}
+
+.cs-fate-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cs-fate-value {
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  padding: 0 2px;
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-cell);
+  color: var(--cs-ink);
+  font-family: var(--cs-body);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cs-fate-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.cs-fate-btn {
+  height: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: var(--cs-cell);
+  color: var(--cs-ink);
+  font-family: var(--cs-title);
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.cs-fate-btn:hover {
+  background: #fff;
+}
+
+.cs-fate-btn--accent {
+  border-color: var(--cs-bar);
+  background: var(--cs-bar);
+  color: var(--cs-bar-ink);
+}
+
+.cs-fate-btn--accent:hover {
+  background: #5c5d5c;
 }
 
 .cs-prompt-input {

@@ -96,11 +96,16 @@ test("все ресурсы из styles.css лежат в плагине", () =>
 
 test("шрифты бланка объявлены в styles.css", () => {
   const styles = read(path.join(pluginDir, "styles.css"));
-  for (const family of ["Iolanta Script", "Iolanta Serif"]) {
-    assert.ok(styles.includes(`font-family: "${family}"`), `нет @font-face для «${family}»`);
+  assert.ok(styles.includes('font-family: "Iolanta Unicase"'), "нет @font-face для «Iolanta Unicase»");
+  for (const weight of ["400", "600", "700"]) {
+    assert.ok(
+      styles.includes("font-family: \"Iolanta Unicase\";") && styles.includes(`font-weight: ${weight};`),
+      `нет начертания ${weight} у «Iolanta Unicase»`,
+    );
   }
-  const serif = [...styles.matchAll(/--cs-(?:title|body|text)[^;]*;/g)].map((m) => m[0]).join("\n");
-  assert.ok(serif.includes("Iolanta Serif"), "в переменных типографики нет «Iolanta Serif»");
+  const variables = [...styles.matchAll(/--cs-(?:title|body|text)[^;]*;/g)].map((m) => m[0]).join("\n");
+  assert.ok(variables.includes("Iolanta Unicase"), "в переменных типографики нет «Iolanta Unicase»");
+  assert.ok(existsSync(path.join(pluginDir, "assets", "fonts", "OFL.txt")), "нет текста лицензии OFL");
 });
 
 test("AGENTS.md остаётся картой, а не спецификацией", () => {

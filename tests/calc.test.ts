@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { computeArmor } from "../src/calc/armor.ts";
 import { computeDerived } from "../src/calc/derived.ts";
+import { fateDiceTotal, fateState, normalizeFateDice } from "../src/calc/fate.ts";
 import { computeMtt } from "../src/calc/mtt.ts";
 import { computeSkillCheck, computeWeaponCheck, weaponHint } from "../src/calc/skills.ts";
 import { computeStats } from "../src/calc/stats.ts";
@@ -298,4 +299,52 @@ test("оружие: оглушение вычитается из бонуса к
   const plain = computeWeaponCheck(char, dagger, { config, stats, stress: 0, oglsh: 0 });
   const wounded = computeWeaponCheck(char, dagger, { config, stats, stress: 0, oglsh: 4 });
   assert.equal(plain.total - wounded.total, 4);
+});
+
+test("судьба: сумма кубов не больше Судьбы, лишние срезаются с конца", () => {
+  const char = makeCharacter((c) => {
+    const r = c.resources;
+    r.fate = 2;
+    r.fateDice["die.black"] = 2;
+    r.fateDice["die.red"] = 1;
+    r.fateDiceSpent["die.black"] = 1;
+  });
+  const r = char.resources;
+  assert.equal(fateState(r, config).canAdd, false);
+  assert.equal(normalizeFateDice(r, config), true);
+  assert.equal(fateDiceTotal(r, config), 2);
+  assert.equal(r.fateDice["die.red"], 0);
+  assert.equal(r.fateDice["die.black"], 2);
+  assert.equal(fateState(r, config).left, 1);
+});
+
+test("судьба: при уменьшении значения лишние кубы обрезаются, потраченные подрезаются", () => {
+  const char = makeCharacter((c) => {
+    const r = c.resources;
+    r.fate = 4;
+    r.fateDice["die.black"] = 2;
+    r.fateDice["die.gold"] = 2;
+    r.fateDiceSpent["die.gold"] = 2;
+  });
+  const r = char.resources;
+  r.fate = 1;
+  normalizeFateDice(r, config);
+  assert.equal(fateDiceTotal(r, config), 1);
+  assert.equal(r.fateDice["die.black"], 1);
+  assert.equal(r.fateDice["die.gold"], 0);
+  assert.equal(r.fateDiceSpent["die.gold"], 0);
+});
+
+test("судьба: без очков нельзя объявить ни одного куба, отрицательные значения обнуляются", () => {
+  const char = makeCharacter((c) => {
+    c.resources.fateDice["die.blue"] = 3;
+    c.resources.fateDiceSpent["die.blue"] = 5;
+    c.resources.fate = -2;
+  });
+  const r = char.resources;
+  normalizeFateDice(r, config);
+  assert.equal(r.fate, 0);
+  assert.equal(fateDiceTotal(r, config), 0);
+  assert.equal(r.fateDiceSpent["die.blue"], 0);
+  assert.equal(fateState(r, config).canAdd, false);
 });

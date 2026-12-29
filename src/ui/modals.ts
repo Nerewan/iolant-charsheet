@@ -11,6 +11,8 @@ import type {
 } from "../model/types.ts";
 import { defaultWeaponData } from "../model/character.ts";
 import { button, checkbox, el, hint, numberInput, selectField, textArea, textInput } from "./dom.ts";
+import { bar } from "./sheet.ts";
+import { fateState, normalizeFateDice } from "../calc/fate.ts";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -143,61 +145,139 @@ export class FateModal extends Modal {
   }
 
   onOpen(): void {
-    const root = this.contentEl;
-    root.empty();
-    root.addClass("cs-modal");
-    modalTitle(root, "Судьба");
-
-    const resources = this.character.resources;
-    row(
-      root,
-      "Значение Судьбы",
-      numberInput(resources.fate, (v) => (resources.fate = v), { onCommit: () => this.onSave(), min: 0 }),
-    );
-
-    const list = el("div", { cls: "cs-fate-list" });
-    root.append(list);
-    for (const die of this.config.fateDice.dice) {
-      const spent = resources.fateDiceSpent[die.id] ?? 0;
-      const total = resources.fateDice[die.id] ?? 0;
-      const counter = el(
-        "div",
-        { cls: "cs-fate-row" },
-        el("span", { cls: "cs-fate-dot", style: { background: die.color }, text: die.code }),
-        el("span", { cls: "cs-fate-name", text: die.name }),
-        button("−", () => {
-          resources.fateDice[die.id] = Math.max(0, (resources.fateDice[die.id] ?? 0) - 1);
-          resources.fateDiceSpent[die.id] = Math.min(spent, resources.fateDice[die.id]);
-          this.onSave();
-          this.onOpen();
-        }),
-        el("span", { cls: "cs-fate-count", text: `${spent}/${total}` }),
-        button("+", () => {
-          resources.fateDice[die.id] = (resources.fateDice[die.id] ?? 0) + 1;
-          this.onSave();
-          this.onOpen();
-        }),
-      );
-      hint(counter, `${die.hint}\nПотрачено/всего: ${spent}/${total}`);
-      list.append(counter);
-    }
-
-    root.append(
-      el(
-        "div",
-        { cls: "cs-modal-actions" },
-        button("Сбросить потраченные", () => {
-          for (const die of this.config.fateDice.dice) resources.fateDiceSpent[die.id] = 0;
-          this.onSave();
-          this.onOpen();
-        }),
-        button("Закрыть", () => this.close(), "cs-btn-accent"),
-      ),
-    );
+    this.render();
   }
 
   onClose(): void {
     this.contentEl.empty();
+  }
+
+  private render(): void {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass("cs-modal");
+    root.addClass("cs-fate-modal");
+
+    const res = this.character.resources;
+    normalizeFateDice(res, this.config);
+
+    const summary = el("div", { cls: "cs-fate-summary" });
+    const diceList = el("div", { cls: "cs-fate-list" });
+
+    // Строка «Судьба»: шаг −/+ вокруг поля значения, как у счётчиков кубов.
+    const fateInput = numberInput(res.fate, (value) => {
+      res.fate = Math.max(0, Math.floor(value));
+      normalizeFateDice(res, this.config);
+      this.onSave();
+      refresh();
+    }, { min: 0, cls: "cs-fate-value", onCommit: () => this.render() });
+    const fateMinus = this.step("−", "Уменьшить Судьбу", () => {
+      res.fate = Math.max(0, res.fate - 1);
+      normalizeFateDice(res, this.config);
+      fateInput.value = String(res.fate);
+      this.onSave();
+      refresh();
+    });
+    const fatePlus = this.step("+", "Увеличить Судьбу", () => {
+      res.fate += 1;
+      fateInput.value = String(res.fate);
+      this.onSave();
+      refresh();
+    });
+
+    const rows = this.config.fateDice.dice.map((die) => {
+      const count = el("span", { cls: "cs-fate-count" });
+      const minus = this.step("−", `Убрать куб «${die.name}»`, () => {
+        res.fateDice[die.id] = Math.max(0, (res.fateDice[die.id] ?? 0) - 1);
+        normalizeFateDice(res, this.config);
+        this.onSave();
+        refresh();
+      });
+      const plus = this.step("+", `Добавить куб «${die.name}»`, () => {
+        if (fateState(res, this.config).canAdd) res.fateDice[die.id] = (res.fateDice[die.id] ?? 0) + 1;
+        this.onSave();
+        refresh();
+      });
+      const row = el(
+        "div",
+        { cls: "cs-fate-row" },
+        el("span", { cls: "cs-fate-dot", style: { background: die.color }, text: die.code }),
+        el("span", { cls: "cs-fate-name", text: die.name }),
+        minus,
+        count,
+        plus,
+      );
+      hint(row, die.hint);
+      return { die, row, minus, plus, count };
+    });
+
+    const refresh = (): void => {
+      const state = fateState(res, this.config);
+      summary.setText(`Выбрано кубов: ${state.total} из ${state.limit}`);
+      summary.toggleClass("cs-fate-summary--full", state.limit > 0 && state.total >= state.limit);
+      for (const item of rows) {
+        const total = res.fateDice[item.die.id] ?? 0;
+        const spent = res.fateDiceSpent[item.die.id] ?? 0;
+        item.count.setText(`${spent}/${total}`);
+        item.minus.disabled = total <= 0;
+        item.plus.disabled = !state.canAdd;
+        item.plus.title = state.canAdd
+          ? `Добавить куб «${item.die.name}»`
+          : `Лимит: Судьба ${state.limit}, кубы уже выбраны`;
+      }
+      fateMinus.disabled = res.fate <= 0;
+    };
+
+    diceList.append(...rows.map((item) => item.row));
+
+    const card = el(
+      "div",
+      { cls: "cs-fate-card" },
+      bar("Судьба"),
+      el(
+        "div",
+        { cls: "cs-panel cs-panel--tight" },
+        summary,
+        el(
+          "div",
+          { cls: "cs-fate-row cs-fate-row--fate" },
+          el("span", { cls: "cs-fate-name", text: "Значение Судьбы" }),
+          fateMinus,
+          fateInput,
+          fatePlus,
+        ),
+        diceList,
+      ),
+      el(
+        "div",
+        { cls: "cs-fate-actions" },
+        el("button", {
+          cls: "cs-fate-btn",
+          text: "Сбросить потраченные",
+          on: {
+            click: () => {
+              for (const die of this.config.fateDice.dice) res.fateDiceSpent[die.id] = 0;
+              this.onSave();
+              refresh();
+            },
+          },
+        }),
+        el("button", {
+          cls: "cs-fate-btn cs-fate-btn--accent",
+          text: "Закрыть",
+          on: { click: () => this.close() },
+        }),
+      ),
+    );
+
+    root.append(card);
+    refresh();
+  }
+
+  private step(label: string, title: string, onClick: () => void): HTMLButtonElement {
+    const node = el("button", { cls: "cs-fate-step", text: label, attr: { type: "button" }, on: { click: onClick } });
+    node.title = title;
+    return node;
   }
 }
 

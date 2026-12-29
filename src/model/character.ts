@@ -8,6 +8,7 @@ import type {
   ArmorData,
 } from "./types.ts";
 import { CHARACTER_SCHEMA_VERSION } from "./types.ts";
+import { normalizeFateDice } from "../calc/fate.ts";
 
 export function makeId(prefix: string): string {
   const rnd =
@@ -171,6 +172,9 @@ export function migrateCharacter(char: Character, config: ConfigBundle): Charact
     if (typeof r.fateDice[die.id] !== "number") r.fateDice[die.id] = 0;
     if (typeof r.fateDiceSpent[die.id] !== "number") r.fateDiceSpent[die.id] = 0;
   }
+  if (typeof r.fate !== "number") r.fate = 0;
+  // Сумма кубов не больше Судьбы — в том числе у старых сохранений.
+  normalizeFateDice(r, config);
   r.luck = r.luck ?? { max: 0, left: 0 };
   r.priest = Boolean(r.priest);
   for (const key of ["soul", "corruption", "energy", "obm", "stress", "insomnia", "exhaustion"] as const) {

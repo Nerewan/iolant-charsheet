@@ -1,4 +1,4 @@
-import { el, hint, numberInput, textInput, iconButton } from "../ui/dom.ts";
+import { checkbox, el, hint, numberInput, textInput, iconButton } from "../ui/dom.ts";
 import {
   bar,
   barTool,
@@ -55,6 +55,7 @@ export function renderSheet1(ctx: SheetContext): HTMLElement {
       { label: "Возраст", value: c.header.age, onChange: (v) => (c.header.age = v), onCommit: () => ctx.commit() },
       { label: "Раса", value: c.header.race, onChange: (v) => (c.header.race = v), onCommit: () => ctx.commit() },
     ]),
+    renderFateRail(ctx),
     el(
       "div",
       { cls: "cs-s1-main" },
@@ -173,25 +174,17 @@ function renderResources(ctx: SheetContext): HTMLElement {
   const byId = (id: string) => derived.find((entry) => entry.def.id === id);
 
   const energyDef = byId("derived.energy");
-  const energySquare = r.priest
-    ? numberSquare("ОБМ", r.obm, (v) => {
-        r.obm = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit(), note: "вместо Энергии" })
-    : numberSquare("Энергия", r.energy || energyDef?.value || 0, (v) => {
-        r.energy = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit(), note: energyDef?.def.label ?? "" });
+
+  // Сетка 4×3, как в бланке: три ряда по четыре квадрата. Плашки-заголовка нет.
+  const grid = el("div", { cls: "cs-squares cs-squares--4" });
+  const wrapper = el("div", { cls: "cs-block" }, panelTight(grid));
 
   const stressSquare = numberSquare("Стресс", r.stress, (v) => {
     r.stress = v;
     ctx.save();
-  }, { onCommit: () => ctx.commit(), note: "см. подсказку" });
+  }, { onCommit: () => ctx.commit(), note: "подсказка" });
 
-  // Сетка 4×3, как в бланке: три ряда по четыре квадрата.
-  const grid = el(
-    "div",
-    { cls: "cs-squares cs-squares--4" },
+  grid.append(
     renderFate(ctx),
     numberSquare("Душа", r.soul, (v) => {
       r.soul = v;
@@ -201,7 +194,7 @@ function renderResources(ctx: SheetContext): HTMLElement {
       r.corruption = v;
       ctx.save();
     }, { onCommit: () => ctx.commit() }),
-    energySquare,
+    energySquare(ctx, wrapper, energyDef?.value ?? 0),
     ...["derived.ap", "derived.run", "derived.jump", "derived.carry"].map((id) => derivedSquare(byId(id))),
     derivedSquare(byId("derived.lift")),
     stressSquare,
@@ -218,20 +211,54 @@ function renderResources(ctx: SheetContext): HTMLElement {
   const stressBox = stressSquare.querySelector(".cs-square-box");
   if (stressBox) hint(stressBox as HTMLElement, stressHint(r.stress, ctx.stats["stat.will"]?.total ?? 0));
 
-  const wrapper = el(
+  return wrapper;
+}
+
+/**
+ * Энергия (у жреца — ОБМ): значение в квадрате, нажатие открывает панель
+ * с полем значения и переключателем «Жрец».
+ */
+function energySquare(ctx: SheetContext, container: HTMLElement, fallback: number): HTMLElement {
+  const r = ctx.character.resources;
+  const label = () => (r.priest ? "ОБМ" : "Энергия");
+  const current = () => (r.priest ? r.obm : r.energy || fallback);
+
+  const box = el("div", { cls: "cs-square-box cs-square-box--button", text: String(current()) });
+  const node = el(
     "div",
-    { cls: "cs-block" },
-    bar("Ресурсы", [
-      barTool("кубы", "Кубы судьбы и траты", () => ctx.openFate()),
-      barTool(r.priest ? "ОБМ" : "Энергия", "Жрец: ОБМ вместо Энергии", () => {
-        r.priest = !r.priest;
-        ctx.commit();
-      }),
-    ]),
-    panelTight(grid),
+    { cls: "cs-square" },
+    box,
+    el("span", { cls: "cs-square-label", text: label() }),
+    el("span", { cls: "cs-square-note", text: r.priest ? "вместо Энергии" : "" }),
   );
 
-  return wrapper;
+  const pop = createPopover(container, (root) => {
+    const input = numberInput(current(), (v) => {
+      if (r.priest) r.obm = v;
+      else r.energy = v;
+      box.setText(String(v));
+      ctx.save();
+    }, { onCommit: () => ctx.commit(), min: 0 });
+    root.append(
+      popRow(label(), input),
+      popRow(
+        "Жрец",
+        checkbox(r.priest, (v) => {
+          r.priest = v;
+          ctx.commit();
+        }),
+        el("span", { cls: "cs-pop-text", text: "ОБМ вместо Энергии" }),
+      ),
+    );
+  });
+
+  box.addEventListener("click", () => {
+    placePopover(pop, box, container);
+    pop.toggle();
+  });
+  hint(box, "Энергия (у жреца — ОБМ).\nНажатие — значение и переключатель «Жрец».");
+
+  return node;
 }
 
 function derivedSquare(entry: DerivedValue | undefined): HTMLElement {
@@ -242,9 +269,13 @@ function derivedSquare(entry: DerivedValue | undefined): HTMLElement {
 
 /* ---------- Кубы судьбы ---------- */
 
-function renderFate(ctx: SheetContext): HTMLElement {
-  const column = el("div", { cls: "cs-fate-dice" });
+/**
+ * Кубы судьбы живут в левом поле листа (`.cs-fate-rail`), верх выровнен
+ * по плашке «Характеристики»: там они крупнее и не теснят сетку ресурсов.
+ */
+function renderFateRail(ctx: SheetContext): HTMLElement | null {
   const r = ctx.character.resources;
+  const icons: HTMLElement[] = [];
   for (const die of ctx.config.fateDice.dice) {
     const total = r.fateDice[die.id] ?? 0;
     const spent = r.fateDiceSpent[die.id] ?? 0;
@@ -259,22 +290,20 @@ function renderFate(ctx: SheetContext): HTMLElement {
       };
       icon.addEventListener("dblclick", spend);
       bindLongPress(icon, spend);
-      column.append(icon);
+      icons.push(icon);
     }
   }
-  if (column.childElementCount === 0) column.append(el("div", { cls: "cs-die-empty", text: "·" }));
+  if (icons.length === 0) return null;
+  return el("div", { cls: "cs-fate-rail", attr: { "aria-label": "Кубы судьбы" } }, ...icons);
+}
 
+function renderFate(ctx: SheetContext): HTMLElement {
+  const r = ctx.character.resources;
   const box = el("div", { cls: "cs-square-box cs-square-box--button", text: String(r.fate) });
   box.addEventListener("click", () => ctx.openFate());
-  hint(box, "Кубы судьбы, вытянутые в начале сессии.\nНажатие — настройки Судьбы.");
+  hint(box, "Судьба: очки и кубы.\nНажатие — настройки Судьбы.");
 
-  return el(
-    "div",
-    { cls: "cs-square" },
-    el("div", { cls: "cs-fate-cell" }, column, box),
-    el("span", { cls: "cs-square-label", text: "Судьба" }),
-    el("span", { cls: "cs-square-note", text: "кубы" }),
-  );
+  return el("div", { cls: "cs-square" }, box, el("span", { cls: "cs-square-label", text: "Судьба" }));
 }
 
 function bindLongPress(target: HTMLElement, action: () => void, ms = 550): void {

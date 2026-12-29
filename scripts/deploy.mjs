@@ -113,6 +113,8 @@ const assetsDst = path.join(targetDir, "assets");
 const copiedAssets = [];
 
 if (fs.existsSync(assetsSrc)) {
+  // assets/ — сгенерированная копия: устаревшие файлы (например, старые шрифты) не должны оставаться.
+  fs.rmSync(assetsDst, { recursive: true, force: true });
   fs.cpSync(assetsSrc, assetsDst, { recursive: true });
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
