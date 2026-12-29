@@ -289,9 +289,18 @@
 }
 
 /* Лист 1: поля шапки — как обычный текст на бумаге, без линии и рамки. */
+.cs-brand-fields--plain {
+  gap: 0 14px;
+}
+
 .cs-brand-fields--plain .cs-line-field {
   border-bottom: 0;
+  min-height: 16px;
   padding: 0;
+}
+
+.cs-brand-fields--plain .cs-line-input {
+  height: 16px;
 }
 
 .cs-brand-fields--plain .cs-line-input {
@@ -300,6 +309,7 @@
   background: transparent;
   box-shadow: none;
   padding: 0 2px;
+  line-height: 1;
 }
 
 .cs-brand-fields--plain .cs-line-input:hover,
@@ -952,7 +962,7 @@
 
 .cs-bar--zones .cs-bar-title {
   flex: 0 0 auto;
-  text-align: left;
+  text-align: center;
 }
 
 .cs-zones-divider {
@@ -990,18 +1000,19 @@
   background: rgba(255, 255, 255, 0.9);
 }
 
+/* Невидимая таблица: название тянется, диапазон прижат к нижней кромке ячейки. */
 .cs-zone-top {
   flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
   align-items: center;
-  justify-content: center;
   min-height: 0;
-  padding: 1px 0 0;
+  padding: 1px 0;
 }
 
 .cs-zone-name {
-  font-size: 6.5px;
+  font-size: 7.5px;
   line-height: 1.05;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1019,6 +1030,7 @@
 }
 
 .cs-zone-range {
+  align-self: end;
   font-size: 6.5px;
   font-weight: 600;
   color: var(--cs-ink-soft);
@@ -1034,17 +1046,27 @@
 
 /* МТТ */
 
+.cs-health-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
 .cs-combat {
   position: relative;
+  flex: 0 0 54px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  justify-content: center;
+  gap: 2px;
 }
 
 .cs-mtt-label {
   font-family: var(--cs-title);
-  font-size: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   line-height: 1;
 }
 
@@ -1071,12 +1093,18 @@
 
 /* Ранения */
 
+.cs-wounds-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 4px;
+}
+
 .cs-wounds {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, auto));
-  gap: 6px 7px;
-  padding: 5px 6px;
+  gap: 6px 5px;
+  padding: 4px 4px;
   touch-action: none;
 }
 
@@ -1090,7 +1118,7 @@
 .cs-wound-head {
   display: flex;
   align-items: flex-start;
-  gap: 3px;
+  gap: 2px;
 }
 
 .cs-wound-name {

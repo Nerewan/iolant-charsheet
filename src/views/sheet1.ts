@@ -68,8 +68,8 @@ export function renderSheet1(ctx: SheetContext): HTMLElement {
         "div",
         { cls: "cs-s1-right" },
         renderZones(ctx),
-        renderCombat(ctx),
-        renderWounds(ctx),
+        // МТТ стоит слева от ранений: подпись над значением, далее сетка ранений.
+        el("div", { cls: "cs-block" }, el("div", { cls: "cs-health-row" }, renderCombat(ctx), renderWounds(ctx))),
         renderWeapons(ctx),
       ),
     ),
@@ -543,11 +543,13 @@ function renderWounds(ctx: SheetContext): HTMLElement {
 
   paint();
 
-  return hint(el("div", { cls: "cs-block" }, panel(grid)), [
+  const woundsPanel = hint(panel(grid), [
     "Ранения заполняются строго по порядку",
     "Клик или свайп вправо — зачеркнуть, влево — очистить",
     "Полная полоска не штрафует: ОГЛШ следующей стадии — с её первой ячейки",
   ].join("\n"));
+  woundsPanel.addClass("cs-wounds-panel");
+  return woundsPanel;
 }
 
 /* ---------- Оружие ---------- */
