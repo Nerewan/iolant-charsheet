@@ -474,25 +474,14 @@ function renderWounds(ctx: SheetContext): HTMLElement {
   let crossed = computeWounds(ctx.character, config).crossed;
   let origin = -1;
 
-  const statusText = el("span", { cls: "cs-wound-status" });
-  const status = hint(
-    el("div", { cls: "cs-wound-state" }, statusText),
-    [
-      "Ранения заполняются строго по порядку",
-      "Клик или свайп вправо — зачеркнуть, влево — очистить",
-      "Полная полоска не штрафует: ОГЛШ следующей стадии — с её первой ячейки",
-    ].join("\n"),
-  );
-
   // Перерисовка сетки под текущее значение `crossed` — без пересборки листа.
   const paint = (): void => {
     for (let index = 0; index < cells.length; index += 1) {
       cells[index]?.toggleClass("cs-wound-cell--crossed", index < crossed);
     }
+    // Текущую стадию видно по выделенной полоске, отдельной подписи нет.
     const state = woundStageIndex(crossed, config);
-    const stage = config.wounds.stages[state];
     stageRows.forEach((row, index) => row.toggleClass("cs-wound-stage--current", index === state));
-    statusText.setText(`${stage.name} · ОГЛШ ${stage.oglsh}`);
   };
 
   config.wounds.stages.forEach((stage, stageIndex) => {
@@ -554,7 +543,11 @@ function renderWounds(ctx: SheetContext): HTMLElement {
 
   paint();
 
-  return el("div", { cls: "cs-block" }, panel(status, grid));
+  return hint(el("div", { cls: "cs-block" }, panel(grid)), [
+    "Ранения заполняются строго по порядку",
+    "Клик или свайп вправо — зачеркнуть, влево — очистить",
+    "Полная полоска не штрафует: ОГЛШ следующей стадии — с её первой ячейки",
+  ].join("\n"));
 }
 
 /* ---------- Оружие ---------- */

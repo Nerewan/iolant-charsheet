@@ -1147,18 +1147,6 @@
   background: var(--cs-negative);
 }
 
-.cs-wound-state {
-  margin-bottom: 4px;
-  font-size: 8.5px;
-  font-weight: 600;
-  color: var(--cs-ink-soft);
-  letter-spacing: 0.02em;
-}
-
-.cs-wound-state .cs-wound-status {
-  white-space: nowrap;
-}
-
 /* Оружие */
 
 .cs-weapons .cs-table-row {
