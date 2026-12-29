@@ -282,7 +282,8 @@ function renderFateRail(ctx: SheetContext): HTMLElement | null {
     const remaining = Math.max(0, total - spent);
     for (let i = 0; i < remaining; i += 1) {
       const color = ctx.plugin.settings.dieColors[die.id] ?? die.color;
-      const icon = el("div", { cls: "cs-die", text: die.code, style: { background: color } });
+      // Без подписи: тип куба различается цветом, название — в подсказке.
+      const icon = el("div", { cls: "cs-die", style: { background: color } });
       hint(icon, `${die.name}: ${die.hint}\nДвойной клик или долгое нажатие — потратить`);
       const spend = () => {
         r.fateDiceSpent[die.id] = Math.min(total, (r.fateDiceSpent[die.id] ?? 0) + 1);

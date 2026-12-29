@@ -861,7 +861,8 @@
 
 .cs-fate-rail {
   position: absolute;
-  top: 137px;
+  /* верх плашки «Характеристики» + 26 px (чуть больше диаметра иконки) */
+  top: 163px;
   left: 24px;
   transform: translateX(-50%);
   display: grid;
