@@ -8,7 +8,7 @@ import { computeMtt } from "../src/calc/mtt.ts";
 import { computeSkillCheck, computeWeaponCheck, weaponHint } from "../src/calc/skills.ts";
 import { computeStats } from "../src/calc/stats.ts";
 import { stressPenalty } from "../src/calc/stress.ts";
-import { computeWounds } from "../src/calc/wounds.ts";
+import { computeWounds, woundClickCrossed, woundDragCrossed } from "../src/calc/wounds.ts";
 import { defaultCharacter, defaultEquipmentItem } from "../src/model/character.ts";
 import { BUNDLED_CONFIG } from "../src/config/index.ts";
 import type { Character, ConfigBundle } from "../src/model/types.ts";
@@ -347,4 +347,34 @@ test("судьба: без очков нельзя объявить ни одн�
   assert.equal(fateDiceTotal(r, config), 0);
   assert.equal(r.fateDiceSpent["die.blue"], 0);
   assert.equal(fateState(r, config).canAdd, false);
+});
+
+test("ранения: клик и протяжка держат строгий порядок", () => {
+  const total = 50;
+  // Чистая ячейка — зачёркивается она и всё до неё.
+  assert.equal(woundClickCrossed(0, 3, total), 4);
+  // Зачёркнутая — снимается она и всё после.
+  assert.equal(woundClickCrossed(6, 2, total), 2);
+  assert.equal(woundClickCrossed(6, 5, total), 5);
+  // Протяжка: вправо доливает до пальца, влево откатывает.
+  assert.equal(woundDragCrossed(2, 7, total), 8);
+  assert.equal(woundDragCrossed(7, 2, total), 2);
+  assert.equal(woundDragCrossed(0, 0, total), 1);
+  // Индекс за пределами сетки зажимается.
+  assert.equal(woundClickCrossed(0, total + 4, total), total);
+  assert.equal(woundClickCrossed(total, total - 1, total), total - 1);
+  assert.equal(woundDragCrossed(0, -3, total), 1);
+});
+
+test("ранения: состояние остаётся ведущим отрезком при любой последовательности", () => {
+  const char = makeCharacter();
+  const total = config.wounds.stages.length * config.wounds.cellsPerStage;
+  let crossed = 0;
+  for (const [from, to] of [[0, 5], [5, 2], [2, 40], [40, 12], [12, 12]]) {
+    crossed = woundDragCrossed(from, to, total);
+    char.wounds = Array.from({ length: total }, (_, index) => index < crossed);
+    const state = computeWounds(char, config);
+    assert.equal(state.crossed, crossed, "дырок в зачёркивании нет");
+    assert.equal(char.wounds.filter(Boolean).length, crossed);
+  }
 });

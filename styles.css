@@ -284,6 +284,33 @@
   padding-top: 4px;
 }
 
+.cs-line-field--wide {
+  grid-column: 1 / -1;
+}
+
+/* Лист 1: поля шапки — как обычный текст на бумаге, без линии и рамки. */
+.cs-brand-fields--plain .cs-line-field {
+  border-bottom: 0;
+  padding: 0;
+}
+
+.cs-brand-fields--plain .cs-line-input {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0 2px;
+}
+
+.cs-brand-fields--plain .cs-line-input:hover,
+.cs-brand-fields--plain .cs-line-input:focus,
+.cs-brand-fields--plain .cs-line-input:focus-visible {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
 .cs-brand--compact .cs-logo {
   width: 300px;
 }
@@ -677,6 +704,7 @@
 /* ---------- Лист 1: раскладка ---------- */
 
 .cs-s1-main {
+  position: relative;
   display: grid;
   grid-template-columns: 166px minmax(0, 1fr);
   gap: 32px;
@@ -717,8 +745,9 @@
 
 .cs-stat-name {
   flex: 1 1 auto;
-  font-size: 9.5px;
-  letter-spacing: 0.01em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -733,7 +762,7 @@
   border: 1px solid var(--cs-line);
   background-color: var(--cs-cell);
   background-image: linear-gradient(
-    to top right,
+    to bottom right,
     rgba(0, 0, 0, 0) 0%,
     rgba(0, 0, 0, 0) calc(50% - 0.6px),
     var(--cs-line) calc(50% - 0.6px),
@@ -754,7 +783,7 @@
 .cs-stat-box input {
   position: absolute;
   left: 2px;
-  bottom: 0;
+  top: 1px;
   width: 16px;
   height: 12px;
   border: 0;
@@ -769,7 +798,7 @@
 .cs-stat-total {
   position: absolute;
   right: 2px;
-  top: 1px;
+  bottom: 1px;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -862,8 +891,8 @@
 .cs-fate-rail {
   position: absolute;
   /* верх плашки «Характеристики» + 26 px (чуть больше диаметра иконки) */
-  top: 163px;
-  left: 24px;
+  top: 26px;
+  left: -24px;
   transform: translateX(-50%);
   display: grid;
   grid-auto-flow: column;
@@ -912,6 +941,27 @@
   text-overflow: clip;
 }
 
+/* Плашка зон: «Зона поражения» и «Очки брони» через горизонтальную линию. */
+.cs-bar--zones {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+}
+
+.cs-bar--zones .cs-bar-title {
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+.cs-zones-divider {
+  display: block;
+  height: 0;
+  border-top: 1px solid var(--cs-bar-ink);
+  opacity: 0.75;
+}
+
 .cs-zones {
   flex: 1 1 auto;
   display: grid;
@@ -940,16 +990,23 @@
   background: rgba(255, 255, 255, 0.9);
 }
 
+.cs-zone-top {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 1px 0 0;
+}
+
 .cs-zone-name {
   font-size: 6.5px;
   line-height: 1.05;
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0 1px;
+  max-width: 100%;
 }
 
 .cs-zone-ob {
@@ -962,11 +1019,12 @@
 }
 
 .cs-zone-range {
-  font-size: 6px;
+  font-size: 6.5px;
+  font-weight: 600;
   color: var(--cs-ink-soft);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-bottom: 1px;
+  line-height: 1.05;
 }
 
 .cs-zone--hit {
@@ -1037,11 +1095,12 @@
 
 .cs-wound-name {
   flex: 1 1 auto;
-  font-size: 7px;
+  font-size: 10px;
+  font-weight: 600;
   overflow: hidden;
   color: var(--cs-ink-soft);
   line-height: 1.1;
-  max-height: 16px;
+  max-height: 22px;
 }
 
 .cs-wound-cells {
@@ -1088,12 +1147,16 @@
   background: var(--cs-negative);
 }
 
-.cs-bar .cs-wound-status {
-  font-size: 8px;
+.cs-wound-state {
+  margin-bottom: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--cs-ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.cs-wound-state .cs-wound-status {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--cs-bar-ink);
 }
 
 /* Оружие */

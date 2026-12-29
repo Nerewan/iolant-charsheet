@@ -25,6 +25,13 @@ export interface HeaderField {
   value: string;
   onChange: (value: string) => void;
   onCommit?: () => void;
+  /** Поле занимает всю ширину сетки шапки — отдельной строкой (Имя, Прозвище). */
+  wide?: boolean;
+}
+
+export interface HeaderOptions {
+  /** Поля без подчёркивания и рамки: выглядят как обычный текст на бумаге. */
+  plain?: boolean;
 }
 
 /** Логотип «Хроники Иоланта» с росчерком. */
@@ -51,8 +58,14 @@ export function logo(): HTMLElement {
 }
 
 /** Шапка листа: логотип слева, поля справа. */
-export function sheetHeader(fields: HeaderField[], compact = false): HTMLElement {
-  const grid = el("div", { cls: "cs-brand-fields" });
+export function sheetHeader(
+  fields: HeaderField[],
+  compact = false,
+  options: HeaderOptions = {},
+): HTMLElement {
+  const grid = el("div", {
+    cls: ["cs-brand-fields", options.plain ? "cs-brand-fields--plain" : ""].filter(Boolean).join(" "),
+  });
   for (const field of fields) {
     const input = el("input", {
       cls: "cs-line-input",
@@ -63,7 +76,14 @@ export function sheetHeader(fields: HeaderField[], compact = false): HTMLElement
       },
     });
     input.value = field.value;
-    grid.append(el("div", { cls: "cs-line-field" }, el("span", { cls: "cs-line-label", text: field.label }), input));
+    grid.append(
+      el(
+        "div",
+        { cls: ["cs-line-field", field.wide ? "cs-line-field--wide" : ""].filter(Boolean).join(" ") },
+        el("span", { cls: "cs-line-label", text: field.label }),
+        input,
+      ),
+    );
   }
 
   return el(

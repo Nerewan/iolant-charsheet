@@ -17,7 +17,7 @@ import type { SheetContext } from "./common.ts";
 import { computeDerived, type DerivedValue } from "../calc/derived.ts";
 import { armorHint, computeArmor } from "../calc/armor.ts";
 import { computeMtt } from "../calc/mtt.ts";
-import { computeWounds } from "../calc/wounds.ts";
+import { computeWounds, woundCellCount, woundClickCrossed, woundDragCrossed, woundStageIndex } from "../calc/wounds.ts";
 import {
   computeSkillCheck,
   computeWeaponCheck,
@@ -47,18 +47,22 @@ export function renderSheet1(ctx: SheetContext): HTMLElement {
 
   return page(
     "cs-sheet-1",
-    sheetHeader([
-      { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
-      { label: "Прозвище", value: c.header.nickname, onChange: (v) => (c.header.nickname = v), onCommit: () => ctx.commit() },
-      { label: "Путь", value: c.header.path, onChange: (v) => (c.header.path = v), onCommit: () => ctx.commit() },
-      { label: "Религия", value: c.header.religion, onChange: (v) => (c.header.religion = v), onCommit: () => ctx.commit() },
-      { label: "Возраст", value: c.header.age, onChange: (v) => (c.header.age = v), onCommit: () => ctx.commit() },
-      { label: "Раса", value: c.header.race, onChange: (v) => (c.header.race = v), onCommit: () => ctx.commit() },
-    ]),
-    renderFateRail(ctx),
+    sheetHeader(
+      [
+        { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit(), wide: true },
+        { label: "Прозвище", value: c.header.nickname, onChange: (v) => (c.header.nickname = v), onCommit: () => ctx.commit(), wide: true },
+        { label: "Путь", value: c.header.path, onChange: (v) => (c.header.path = v), onCommit: () => ctx.commit() },
+        { label: "Религия", value: c.header.religion, onChange: (v) => (c.header.religion = v), onCommit: () => ctx.commit() },
+        { label: "Возраст", value: c.header.age, onChange: (v) => (c.header.age = v), onCommit: () => ctx.commit() },
+        { label: "Раса", value: c.header.race, onChange: (v) => (c.header.race = v), onCommit: () => ctx.commit() },
+      ],
+      false,
+      { plain: true },
+    ),
     el(
       "div",
       { cls: "cs-s1-main" },
+      renderFateRail(ctx),
       el("div", { cls: "cs-s1-left" }, renderStats(ctx), renderResources(ctx)),
       el(
         "div",
@@ -270,8 +274,8 @@ function derivedSquare(entry: DerivedValue | undefined): HTMLElement {
 /* ---------- Кубы судьбы ---------- */
 
 /**
- * Кубы судьбы живут в левом поле листа (`.cs-fate-rail`), верх выровнен
- * по плашке «Характеристики»: там они крупнее и не теснят сетку ресурсов.
+ * Кубы судьбы живут в левом поле листа (`.cs-fate-rail`): колонка привязана
+ * к верху основной сетки (`.cs-s1-main`), на 26 px ниже плашки «Характеристики».
  */
 function renderFateRail(ctx: SheetContext): HTMLElement | null {
   const r = ctx.character.resources;
@@ -332,7 +336,19 @@ function renderZones(ctx: SheetContext): HTMLElement {
   const wrapper = el(
     "div",
     { cls: "cs-block" },
-    el("div", { cls: "cs-zones-row" }, bar("Зона поражения / Очки брони"), list),
+    el(
+      "div",
+      { cls: "cs-zones-row" },
+      // Плашка бланка: две строки, разделённые горизонтальной линией.
+      el(
+        "div",
+        { cls: "cs-bar cs-bar--zones" },
+        el("span", { cls: "cs-bar-title", text: "Зона поражения" }),
+        el("span", { cls: "cs-zones-divider", attr: { "aria-hidden": "true" } }),
+        el("span", { cls: "cs-bar-title", text: "Очки брони" }),
+      ),
+      list,
+    ),
   );
 
   const pop = createPopover(wrapper, (root) => {
@@ -361,9 +377,14 @@ function renderZones(ctx: SheetContext): HTMLElement {
     const cell = el(
       "div",
       { cls: ["cs-zone", hit ? "cs-zone--hit" : ""].filter(Boolean).join(" ") },
-      el("span", { cls: "cs-zone-name", text: zone.name }),
+      // Значения кубов (диапазон броска 1d100) — в ячейке названия зоны.
+      el(
+        "div",
+        { cls: "cs-zone-top" },
+        el("span", { cls: "cs-zone-name", text: zone.name }),
+        el("span", { cls: "cs-zone-range", text: `${zone.from}–${zone.to}` }),
+      ),
       el("div", { cls: "cs-zone-ob", text: String(zoneArmor.total) }),
-      el("span", { cls: "cs-zone-range", text: `${zone.from}–${zone.to}` }),
     );
     hint(cell, armorHint(zoneArmor));
     cell.addEventListener("click", () => {
@@ -443,29 +464,41 @@ function formatSigned(value: number): string {
 /* ---------- Ранения ---------- */
 
 function renderWounds(ctx: SheetContext): HTMLElement {
-  const wounds = computeWounds(ctx.character, ctx.config);
-  const perStage = ctx.config.wounds.cellsPerStage;
+  const config = ctx.config;
+  const total = woundCellCount(config);
   const grid = el("div", { cls: "cs-wounds" });
   const cells: HTMLDivElement[] = [];
-  let paint: boolean | null = null;
-  let touched = new Set<number>();
-  let lastIndex = -1;
+  const stageRows: HTMLElement[] = [];
 
-  const apply = (index: number, value: boolean) => {
-    if (ctx.character.wounds[index] === value) return;
-    ctx.character.wounds[index] = value;
-    cells[index]?.toggleClass("cs-wound-cell--crossed", value);
+  // Зачёркивание — только ведущий отрезок: состояние сводится к числу ячеек.
+  let crossed = computeWounds(ctx.character, config).crossed;
+  let origin = -1;
+
+  const statusText = el("span", { cls: "cs-wound-status" });
+  const status = hint(
+    el("div", { cls: "cs-wound-state" }, statusText),
+    [
+      "Ранения заполняются строго по порядку",
+      "Клик или свайп вправо — зачеркнуть, влево — очистить",
+      "Полная полоска не штрафует: ОГЛШ следующей стадии — с её первой ячейки",
+    ].join("\n"),
+  );
+
+  // Перерисовка сетки под текущее значение `crossed` — без пересборки листа.
+  const paint = (): void => {
+    for (let index = 0; index < cells.length; index += 1) {
+      cells[index]?.toggleClass("cs-wound-cell--crossed", index < crossed);
+    }
+    const state = woundStageIndex(crossed, config);
+    const stage = config.wounds.stages[state];
+    stageRows.forEach((row, index) => row.toggleClass("cs-wound-stage--current", index === state));
+    statusText.setText(`${stage.name} · ОГЛШ ${stage.oglsh}`);
   };
 
-  // Сетка 5×2, как в бланке: название стадии над полоской из пяти ячеек.
-  ctx.config.wounds.stages.forEach((stage, stageIndex) => {
+  config.wounds.stages.forEach((stage, stageIndex) => {
     const row = el(
       "div",
-      {
-        cls: ["cs-wound-stage", stageIndex === wounds.stageIndex ? "cs-wound-stage--current" : ""]
-          .filter(Boolean)
-          .join(" "),
-      },
+      { cls: "cs-wound-stage" },
       el(
         "div",
         { cls: "cs-wound-head" },
@@ -475,70 +508,53 @@ function renderWounds(ctx: SheetContext): HTMLElement {
       el("div", { cls: "cs-wound-cells" }),
     );
     const cellHolder = row.querySelector(".cs-wound-cells") as HTMLElement;
+    stageRows[stageIndex] = row;
 
-    for (let i = 0; i < perStage; i += 1) {
-      const index = stageIndex * perStage + i;
+    for (let i = 0; i < config.wounds.cellsPerStage; i += 1) {
+      const index = stageIndex * config.wounds.cellsPerStage + i;
       const cell = el("div", {
-        cls: ["cs-wound-cell", ctx.character.wounds[index] ? "cs-wound-cell--crossed" : ""].filter(Boolean).join(" "),
+        cls: "cs-wound-cell",
         attr: { "data-index": index },
       });
       cells[index] = cell;
       cell.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
-        paint = null;
-        touched = new Set([index]);
-        lastIndex = index;
-        apply(index, !ctx.character.wounds[index]);
-        cell.setPointerCapture?.(ev.pointerId);
-      });
-      cell.addEventListener("pointerenter", () => {
-        if (lastIndex === -1 || touched.has(index)) return;
-        if (paint === null) paint = index > lastIndex;
-        touched.add(index);
-        apply(index, paint);
-        lastIndex = index;
+        origin = index;
+        crossed = woundClickCrossed(crossed, index, total);
+        paint();
+        grid.setPointerCapture?.(ev.pointerId);
       });
       cellHolder.append(cell);
     }
-    hint(row, `${stage.name}: оглушение -${stage.oglsh}`);
     grid.append(row);
   });
 
+  // Протяжка: палец/курсор может выйти за пределы ячейки — индекс берём из точки.
   grid.addEventListener("pointermove", (ev) => {
-    if (lastIndex === -1) return;
+    if (origin === -1) return;
     const target = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
     const index = target?.dataset?.index ? Number(target.dataset.index) : null;
-    if (index === null || Number.isNaN(index) || touched.has(index)) return;
-    if (paint === null) paint = index > lastIndex;
-    touched.add(index);
-    apply(index, paint);
-    lastIndex = index;
+    if (index === null || Number.isNaN(index)) return;
+    const next = woundDragCrossed(origin, index, total);
+    if (next === crossed) return;
+    crossed = next;
+    paint();
   });
 
-  const finish = () => {
-    if (lastIndex === -1) return;
-    lastIndex = -1;
-    paint = null;
-    touched = new Set();
+  const finish = (): void => {
+    if (origin === -1) return;
+    origin = -1;
+    ctx.character.wounds = Array.from({ length: total }, (_, index) => index < crossed);
     ctx.commit();
   };
-  for (const event of ["pointerup", "pointercancel", "pointerleave"]) grid.addEventListener(event, finish);
+  for (const event of ["pointerup", "pointercancel"]) grid.addEventListener(event, finish);
+  grid.addEventListener("pointerleave", (ev) => {
+    if (ev.buttons === 0) finish();
+  });
 
-  const status = hint(
-    el("span", { cls: "cs-wound-status", text: `${wounds.stage.name} · ОГЛШ ${wounds.oglsh}` }),
-    [
-      `Зачёркнуто ячеек: ${wounds.crossed} из ${wounds.total}`,
-      `Штраф ко всем броскам: -${wounds.oglsh}`,
-      "Свайп вправо — зачеркнуть, влево — очистить",
-    ].join("\n"),
-  );
+  paint();
 
-  return el(
-    "div",
-    { cls: "cs-block" },
-    bar("Полученные ранения", [status]),
-    panel(grid),
-  );
+  return el("div", { cls: "cs-block" }, panel(status, grid));
 }
 
 /* ---------- Оружие ---------- */
