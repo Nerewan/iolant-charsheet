@@ -201,9 +201,11 @@ export function migrateCharacter(char: Character, config: ConfigBundle): Charact
       skill.statId = def.statId ?? groups.get(def.groupId)?.statId ?? null;
     }
 
-    // Сложность и «в формулах — половина» заданы таблицей, игрок их не правит:
-    // конфиг главнее сохранения, иначе старые персонажи не видят правок.
-    skill.difficulty = def.difficulty ?? config.progression.defaultDifficulty;
+    // Сложность по умолчанию и «в формулах — половина» заданы таблицей:
+    // правка конфига доезжает до старых сохранений, но сложность, выставленная
+    // игроком в окне навыка, остаётся его.
+    const difficulty = skill.difficultyOverride ?? def.difficulty ?? config.progression.defaultDifficulty;
+    skill.difficulty = Math.min(9, Math.max(1, Math.round(difficulty)));
     if (def.halfInFormula) skill.halfInFormula = true;
     else delete skill.halfInFormula;
   }

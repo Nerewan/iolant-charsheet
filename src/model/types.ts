@@ -221,6 +221,8 @@ export interface CharacterSkill {
   custom?: boolean;
   /** выбранная игроком характеристика: `null` — без характеристики, `undefined` — из конфига */
   statIdOverride?: string | null;
+  /** сложность, заданная игроком; `undefined` — из конфига */
+  difficultyOverride?: number;
 }
 
 export interface WeaponOverride {

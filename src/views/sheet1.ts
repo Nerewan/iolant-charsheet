@@ -27,7 +27,7 @@ import {
 } from "../calc/skills.ts";
 import { stressHint } from "../calc/stress.ts";
 import { statBonusSources } from "../calc/stats.ts";
-import { defaultEquipmentItem, skillBaseId, skillStatId } from "../model/character.ts";
+import { defaultEquipmentItem, skillBaseId, skillDisplayName, skillStatId } from "../model/character.ts";
 import type { CharacterSkill, EquipmentItem } from "../model/types.ts";
 
 /** Колонки навыков: порядок групп по столбцам бланка. */
@@ -784,8 +784,8 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
   const invalid = skillValidation(ctx.character, skill);
 
   // Двойной клик (ПК) или долгое нажатие (мобильный) по названию выбирает
-  // характеристику навыка — только для текущего персонажа.
-  const statTip = `Двойной клик или долгое нажатие — выбрать характеристику (сейчас: ${check.statName})`;
+  // характеристику и сложность навыка — только для текущего персонажа.
+  const statTip = `Двойной клик или долгое нажатие — характеристика и сложность (сейчас: ${check.statName})`;
   const nameNode = hint(
     el("span", { cls: "cs-skill-name", text: skill.name }),
     skill.slot ? statTip : `${skill.name}\n${statTip}`,
@@ -806,10 +806,11 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
       })
     : null;
 
+  const dots = renderDifficultyDots(skill.difficulty);
   const row = el(
     "div",
     { cls: ["cs-skill-row", skill.slot ? "cs-skill-row--slot" : "", invalid ? "cs-invalid" : ""].filter(Boolean).join(" ") },
-    renderDifficultyDots(skill.difficulty),
+    dots,
     // Название и точечный пунктир до скобок: пунктир занимает остаток строки.
     el(
       "span",
@@ -854,10 +855,37 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
         : null,
     ),
   );
+  let dirty = false;
   const statPicker = createPopover(row, (root) => {
     const defaultId = defaultSkillStatId(ctx, skill);
     const current = skillStatId(skill);
-    root.append(el("div", { cls: "cs-pop-title", text: "Характеристика навыка" }));
+    root.append(el("div", { cls: "cs-pop-title", text: skillDisplayName(skill) }));
+
+    // Сложность — от 1 до 9 (три ряда точек); поле и счётчики меняют точки сразу.
+    const setDifficulty = (next: number) => {
+      const value = Math.min(9, Math.max(1, Math.round(next) || 1));
+      skill.difficulty = value;
+      skill.difficultyOverride = value;
+      diffField.value = String(value);
+      fillDifficultyDots(dots, value);
+      dirty = true;
+      ctx.save();
+    };
+    const diffField = numberInput(skill.difficulty, setDifficulty, {
+      cls: "cs-pop-input",
+      min: 1,
+      max: 9,
+      title: "Сложность: прямой ввод",
+    });
+    root.append(
+      popRow(
+        "Сложность",
+        miniButton("−", () => setDifficulty(skill.difficulty - 1), "Сложность на 1 меньше"),
+        diffField,
+        miniButton("+", () => setDifficulty(skill.difficulty + 1), "Сложность на 1 больше"),
+      ),
+    );
+    root.append(el("div", { cls: "cs-pop-text", text: "Характеристика" }));
     const option = (label: string, active: boolean, value: string | null | undefined) => {
       const node = el("button", {
         cls: ["cs-pop-option", active ? "cs-pop-option--active" : ""].filter(Boolean).join(" "),
@@ -878,6 +906,9 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
       if (stat.id === "stat.luck") continue;
       option(stat.name, skill.statIdOverride !== undefined && current === stat.id, stat.id);
     }
+  }, () => {
+    // Сложность уже сохранена; лист пересчитывается при закрытии окна.
+    if (dirty) ctx.commit();
   });
   const openStatPicker = () => {
     placePopover(statPicker, nameNode, row);
@@ -890,23 +921,38 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
   return row;
 }
 
-function renderDifficultyDots(difficulty: number): HTMLElement {
-  const dots = el("span", { cls: "cs-difficulty" });
+function difficultyDotRows(difficulty: number): HTMLElement[] {
   // Обычная сложность 1 точек не даёт, повышенная — по одной точке на единицу сложности.
   const value = Math.max(1, Math.round(difficulty));
   const count = value > 1 ? value : 0;
   // Ряды идут по 3 точки; следующий ряд появляется сверху, поэтому первый ряд — нижний.
   const rows = Math.ceil(count / 3);
+  const list: HTMLElement[] = [];
   for (let back = 0; back < rows; back += 1) {
     const rowIndex = rows - 1 - back;
     const inRow = Math.min(3, count - rowIndex * 3);
     const row = el("span", { cls: "cs-dot-row" });
     for (let i = 0; i < inRow; i += 1) row.append(el("span", { cls: "cs-dot" }));
-    dots.append(row);
+    list.push(row);
   }
-  if (count > 0) {
-    hint(dots, `Сложность изучения: ${value}\nТочек: ${count} (по 3 в строке, новый ряд выше)`);
-  }
+  return list;
+}
+
+function difficultyHint(difficulty: number): string {
+  const value = Math.max(1, Math.round(difficulty));
+  const count = value > 1 ? value : 0;
+  return `Сложность изучения: ${value}\nТочек: ${count} (по 3 в строке, новый ряд выше)\nМеняется по двойному клику на названии`;
+}
+
+/** Перерисовывает точки в готовом блоке: сложность меняется прямо в окне навыка. */
+function fillDifficultyDots(node: HTMLElement, difficulty: number): void {
+  node.replaceChildren(...difficultyDotRows(difficulty));
+  hint(node, difficultyHint(difficulty));
+}
+
+function renderDifficultyDots(difficulty: number): HTMLElement {
+  const dots = el("span", { cls: "cs-difficulty" });
+  fillDifficultyDots(dots, difficulty);
   return dots;
 }
 

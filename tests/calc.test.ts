@@ -272,6 +272,23 @@ test("миграция: сложность и «половина в формул
   assert.equal(char.skills.find((s) => s.id === "skill.blades")!.halfInFormula, undefined);
 });
 
+test("миграция: сложность, выставленная игроком, не перезаписывается конфигом", () => {
+  const char = makeCharacter((c) => {
+    const meditation = c.skills.find((s) => s.id === "skill.meditation")!;
+    meditation.difficulty = 5;
+    meditation.difficultyOverride = 5;
+  });
+  migrateCharacter(char, config);
+
+  // Игрок поднял сложность — конфиг её не возвращает.
+  assert.equal(char.skills.find((s) => s.id === "skill.meditation")!.difficulty, 5);
+  // Навык без переопределения по-прежнему берёт сложность из конфига.
+  assert.equal(
+    char.skills.find((s) => s.id === "skill.blades")!.difficulty,
+    config.skills.skills.find((s) => s.id === "skill.blades")!.difficulty,
+  );
+});
+
 test("оружие: бонус к броску = рефлексы + клинки + ½ фехтования + точность", () => {
   const char = makeCharacter((c) => {
     c.stats["stat.reflexes"] = 6;
