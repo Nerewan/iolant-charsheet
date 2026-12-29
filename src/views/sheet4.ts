@@ -1,7 +1,11 @@
-import { el, textArea, textInput, button, iconButton } from "../ui/dom.ts";
-import { section, labeled, emptyRow, type SheetContext } from "./common.ts";
+import { el, textArea, textInput, iconButton } from "../ui/dom.ts";
+import { bar, barTool, page, sheetHeader } from "../ui/sheet.ts";
+import type { SheetContext } from "./common.ts";
 import { makeId } from "../model/character.ts";
 import type { SpellEntry } from "../model/types.ts";
+
+/** Строк таблицы арканов на бланке. */
+const SPELL_ROWS = 8;
 
 const COLUMNS: { key: keyof SpellEntry; title: string; multiline?: boolean }[] = [
   { key: "name", title: "Название" },
@@ -28,67 +32,93 @@ function newSpell(): SpellEntry {
 
 export function renderSheet4(ctx: SheetContext): HTMLElement {
   const spells = ctx.character.spells;
-  const table = el("div", { cls: "cs-spells" });
+
+  return page(
+    "cs-sheet-4",
+    sheetHeader([
+      {
+        label: "Имя",
+        value: ctx.character.name,
+        onChange: (v) => (ctx.character.name = v),
+        onCommit: () => ctx.commit(),
+      },
+    ]),
+    el(
+      "div",
+      { cls: "cs-block cs-block--spells" },
+      bar("Арканы / Ритуалы / Рецепты", [
+        barTool("+", "Добавить заклинание", () => {
+          spells.push(newSpell());
+          ctx.commit();
+        }),
+      ]),
+      renderTable(ctx),
+    ),
+  );
+}
+
+function renderTable(ctx: SheetContext): HTMLElement {
+  const spells = ctx.character.spells;
+  const table = el("div", { cls: "cs-table cs-spells" });
 
   table.append(
     el(
       "div",
-      { cls: "cs-spell-row cs-spell-row--head" },
-      el("span", { text: "#" }),
+      { cls: "cs-table-head" },
+      el("span", { text: "№" }),
       ...COLUMNS.map((column) => el("span", { text: column.title })),
       el("span", { text: "" }),
     ),
   );
 
-  if (spells.length === 0) table.append(emptyRow("Список пуст"));
+  for (let index = 0; index < SPELL_ROWS; index += 1) {
+    const spell = spells[index];
+    table.append(spell ? renderSpellRow(ctx, spell, index) : renderEmptyRow(index));
+  }
 
-  spells.forEach((spell, index) => {
-    const cells = COLUMNS.map((column) => {
-      const value = spell[column.key];
-      const text = typeof value === "string" ? value : "";
-      const setter = (v: string) => {
-        spell[column.key] = v;
-        ctx.save();
-      };
-      if (column.multiline) {
-        return textArea(text, setter, { onCommit: () => ctx.commit(), placeholder: column.title });
-      }
-      return textInput(text, setter, { onCommit: () => ctx.commit(), placeholder: column.title });
-    });
+  for (let index = SPELL_ROWS; index < spells.length; index += 1) {
+    table.append(renderSpellRow(ctx, spells[index], index));
+  }
 
-    table.append(
-      el(
-        "div",
-        { cls: "cs-spell-row" },
-        el("span", { cls: "cs-muted", text: String(index + 1) }),
-        ...cells,
-        iconButton("✕", "Удалить заклинание", () => {
-          ctx.character.spells = spells.filter((entry) => entry.id !== spell.id);
-          ctx.commit();
-        }),
-      ),
-    );
+  return table;
+}
+
+function renderEmptyRow(index: number): HTMLElement {
+  return el(
+    "div",
+    { cls: "cs-table-row cs-spells-row cs-table-empty" },
+    el("span", { cls: "cs-index", text: String(index + 1) }),
+    ...COLUMNS.map(() => el("span")),
+    el("span"),
+  );
+}
+
+function renderSpellRow(ctx: SheetContext, spell: SpellEntry, index: number): HTMLElement {
+  const cells = COLUMNS.map((column) => {
+    const value = spell[column.key];
+    const text = typeof value === "string" ? value : "";
+    const setter = (v: string) => {
+      spell[column.key] = v;
+      ctx.save();
+    };
+    if (column.multiline) {
+      return textArea(text, setter, { onCommit: () => ctx.commit(), placeholder: column.title });
+    }
+    return textInput(text, setter, { onCommit: () => ctx.commit(), placeholder: column.title });
   });
 
   return el(
     "div",
-    { cls: "cs-sheet cs-sheet-4" },
-    section(
-      "Персонаж",
-      "cs-section-header",
-      labeled("Имя", textInput(ctx.character.name, (v) => {
-        ctx.character.name = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-    ),
-    section(
-      "Арканы / Ритуалы / Рецепты",
-      "cs-section-spells",
-      table,
-      el("div", { cls: "cs-section-actions" }, button("+ заклинание", () => {
-        ctx.character.spells.push(newSpell());
+    { cls: "cs-table-row cs-spells-row" },
+    el("span", { cls: "cs-index", text: String(index + 1) }),
+    ...cells,
+    el(
+      "span",
+      { cls: "cs-row-tools" },
+      iconButton("✕", "Удалить заклинание", () => {
+        ctx.character.spells = ctx.character.spells.filter((entry) => entry.id !== spell.id);
         ctx.commit();
-      })),
+      }),
     ),
   );
 }

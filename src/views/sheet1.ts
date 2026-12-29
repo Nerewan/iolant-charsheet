@@ -1,6 +1,20 @@
-import { el, hint, numberInput, textInput, button, iconButton } from "../ui/dom.ts";
-import { section, labeled, emptyRow, type SheetContext } from "./common.ts";
-import { computeDerived } from "../calc/derived.ts";
+import { el, hint, numberInput, textInput, iconButton } from "../ui/dom.ts";
+import {
+  bar,
+  barTool,
+  createPopover,
+  miniButton,
+  numberSquare,
+  page,
+  panel,
+  panelTight,
+  placePopover,
+  popRow,
+  sheetHeader,
+  valueSquare,
+} from "../ui/sheet.ts";
+import type { SheetContext } from "./common.ts";
+import { computeDerived, type DerivedValue } from "../calc/derived.ts";
 import { armorHint, computeArmor } from "../calc/armor.ts";
 import { computeMtt } from "../calc/mtt.ts";
 import { computeWounds } from "../calc/wounds.ts";
@@ -14,69 +28,121 @@ import {
 import { stressHint } from "../calc/stress.ts";
 import { statBonusSources } from "../calc/stats.ts";
 import { defaultEquipmentItem } from "../model/character.ts";
-import type { CharacterSkill } from "../model/types.ts";
+import type { CharacterSkill, EquipmentItem } from "../model/types.ts";
+
+/** Колонки навыков: порядок групп повторяет бланк. */
+/** Группы навыков разложены по четырём колонкам бланка так, чтобы столбцы были ровными. */
+const SKILL_COLUMNS: string[][] = [
+  ["group.reflexes", "group.will"],
+  ["group.intellect", "group.appearance"],
+  ["group.mystic", "group.special"],
+  ["group.craft", "group.charisma", "group.expert", "group.constitution"],
+];
+
+/** Сколько строк таблицы оружия показывать всегда (как на бланке). */
+const WEAPON_ROWS = 5;
 
 export function renderSheet1(ctx: SheetContext): HTMLElement {
-  return el(
-    "div",
-    { cls: "cs-sheet cs-sheet-1" },
-    renderHeader(ctx),
-    el("div", { cls: "cs-columns" }, renderStats(ctx), renderCharacterInfo(ctx)),
-    el("div", { cls: "cs-columns" }, renderZones(ctx), renderWounds(ctx)),
-    renderWeapons(ctx),
-    renderSkills(ctx),
-  );
-}
-
-/* ---------- Шапка ---------- */
-
-function renderHeader(ctx: SheetContext): HTMLElement {
   const c = ctx.character;
-  const fields: [string, string, (v: string) => void][] = [
-    ["Имя", c.name, (v) => (c.name = v)],
-    ["Прозвище", c.header.nickname, (v) => (c.header.nickname = v)],
-    ["Путь", c.header.path, (v) => (c.header.path = v)],
-    ["Религия", c.header.religion, (v) => (c.header.religion = v)],
-    ["Возраст", c.header.age, (v) => (c.header.age = v)],
-    ["Раса", c.header.race, (v) => (c.header.race = v)],
-  ];
-  const grid = el("div", { cls: "cs-header-grid" });
-  for (const [label, value, setter] of fields) {
-    grid.append(
-      labeled(
-        label,
-        textInput(value, (v) => {
-          setter(v);
-          ctx.save();
-        }, { onCommit: () => ctx.commit() }),
+
+  return page(
+    "cs-sheet-1",
+    sheetHeader([
+      { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
+      { label: "Прозвище", value: c.header.nickname, onChange: (v) => (c.header.nickname = v), onCommit: () => ctx.commit() },
+      { label: "Путь", value: c.header.path, onChange: (v) => (c.header.path = v), onCommit: () => ctx.commit() },
+      { label: "Религия", value: c.header.religion, onChange: (v) => (c.header.religion = v), onCommit: () => ctx.commit() },
+      { label: "Возраст", value: c.header.age, onChange: (v) => (c.header.age = v), onCommit: () => ctx.commit() },
+      { label: "Раса", value: c.header.race, onChange: (v) => (c.header.race = v), onCommit: () => ctx.commit() },
+    ]),
+    el(
+      "div",
+      { cls: "cs-s1-main" },
+      el("div", { cls: "cs-s1-left" }, renderStats(ctx), renderResources(ctx)),
+      el(
+        "div",
+        { cls: "cs-s1-right" },
+        renderZones(ctx),
+        renderCombat(ctx),
+        renderWounds(ctx),
+        renderWeapons(ctx),
       ),
-    );
-  }
-  return section("Персонаж", "cs-section-header", grid);
+    ),
+    renderSkills(ctx),
+    renderLegend(ctx),
+  );
 }
 
 /* ---------- Характеристики ---------- */
 
 function renderStats(ctx: SheetContext): HTMLElement {
-  const rows = el("div", { cls: "cs-stat-list" });
+  const list = el("div", { cls: "cs-stats" });
+  const wrapper = el("div", { cls: "cs-block" }, bar("Характеристики"), panelTight(list));
+
+  // «Удача»: по нажатию на квадрат открываются счётчики «было / осталось».
+  const luckPop = createPopover(wrapper, (root) => {
+    const r = ctx.character.resources;
+    const maxValue = el("span", { cls: "cs-num-cell", text: "" });
+    const leftValue = el("span", { cls: "cs-num-cell", text: "" });
+    const refresh = () => {
+      maxValue.setText(String(r.luck.max));
+      leftValue.setText(String(r.luck.left));
+    };
+    root.append(
+      popRow("Удача, было", miniButton("−", () => {
+        r.luck.max = Math.max(0, r.luck.max - 1);
+        refresh();
+        ctx.save();
+      }), maxValue, miniButton("+", () => {
+        r.luck.max += 1;
+        refresh();
+        ctx.save();
+      })),
+      popRow("Осталось", miniButton("−", () => {
+        r.luck.left = Math.max(0, r.luck.left - 1);
+        refresh();
+        ctx.save();
+      }), leftValue, miniButton("+", () => {
+        r.luck.left += 1;
+        refresh();
+        ctx.save();
+      })),
+      el("div", { cls: "cs-muted", text: "Переброс — 2, узнать бросок мастера — 1, +N к броску — N." }),
+    );
+    refresh();
+  });
 
   for (const stat of ctx.config.stats.stats) {
     const total = ctx.stats[stat.id];
+    if (!total) continue;
     const sources = statBonusSources(ctx.character, stat.id);
+
+    const base = numberInput(total.base, (v) => {
+      ctx.character.stats[stat.id] = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit(), cls: "cs-stat-base" });
+
     const box = el(
       "div",
-      { cls: "cs-stat-box" },
-      numberInput(total.base, (v) => {
-        ctx.character.stats[stat.id] = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit(), cls: "cs-stat-base" }),
-      el("span", { cls: "cs-slash", text: "/" }),
-      el("span", { cls: ["cs-stat-total", total.total === 0 ? "cs-dead" : ""].join(" "), text: String(total.total) }),
+      { cls: ["cs-stat-box", stat.id === "stat.luck" ? "cs-stat-box--button" : ""].filter(Boolean).join(" ") },
+      base,
+      el(
+        "span",
+        { cls: ["cs-stat-total", total.total === 0 ? "cs-dead" : ""].filter(Boolean).join(" "), text: String(total.total) },
+      ),
     );
-    const label = hint(
-      el("span", { cls: "cs-stat-name", text: stat.name }),
+
+    if (stat.id === "stat.luck") {
+      box.addEventListener("click", () => {
+        placePopover(luckPop, box, wrapper);
+        luckPop.toggle();
+      });
+    }
+
+    hint(
+      box,
       [
-        stat.hint,
+        stat.id === "stat.luck" ? "Нажмите, чтобы открыть «было / осталось»" : "",
         `Прокачиваемая часть: ${total.base}`,
         ...sources.map((s) => `${s.label}: ${s.value > 0 ? "+" : ""}${s.value}`),
         `Итог: ${total.total}`,
@@ -85,195 +151,98 @@ function renderStats(ctx: SheetContext): HTMLElement {
         .filter(Boolean)
         .join("\n"),
     );
-    rows.append(el("div", { cls: "cs-stat-row" }, label, box));
-  }
 
-  return section("Характеристики", "cs-section-stats", rows, renderDerived(ctx));
-}
-
-function renderDerived(ctx: SheetContext): HTMLElement {
-  const values = computeDerived(ctx.config, ctx.stats);
-  const list = el("div", { cls: "cs-derived-list" });
-
-  for (const entry of values) {
-    const isEnergy = entry.def.priestAlternative && ctx.character.resources.priest;
-    if (isEnergy) {
-      const input = numberInput(ctx.character.resources.obm, (v) => {
-        ctx.character.resources.obm = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() });
-      list.append(
-        labeled("ОБМ", input, "cs-derived-row"),
-        el("div", { cls: "cs-derived-hint", text: "Очки божественной милости (вместо Энергии)" }),
-      );
-      continue;
-    }
-    if (entry.def.id === "derived.energy") {
-      const input = numberInput(ctx.character.resources.energy || entry.value, (v) => {
-        ctx.character.resources.energy = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() });
-      const label = hint(el("span", { cls: "cs-field-label", text: `Энергия (${entry.def.label})` }), entry.def.hint);
-      list.append(el("div", { cls: "cs-derived-row" }, label, input));
-      continue;
-    }
     list.append(
-      hint(
-        el(
-          "div",
-          { cls: "cs-derived-row" },
-          el("span", { cls: "cs-field-label", text: `${entry.def.name} (${entry.def.label})` }),
-          el("span", { cls: "cs-derived-value", text: String(entry.value) }),
-        ),
-        entry.def.hint,
+      el(
+        "div",
+        { cls: "cs-stat-row" },
+        hint(el("span", { cls: "cs-stat-name", text: stat.name }), [stat.hint, `Итог: ${total.total}`].join("\n")),
+        box,
       ),
     );
   }
-  return el("div", { cls: "cs-subsection" }, el("div", { cls: "cs-subtitle", text: "Производные" }), list);
+
+  return wrapper;
 }
 
-/* ---------- Ресурсы ---------- */
+/* ---------- Ресурсы и производные ---------- */
 
-function renderCharacterInfo(ctx: SheetContext): HTMLElement {
-  const c = ctx.character;
-  const r = c.resources;
-  const mtt = computeMtt(c, ctx.config, ctx.stats);
+function renderResources(ctx: SheetContext): HTMLElement {
+  const r = ctx.character.resources;
+  const derived = computeDerived(ctx.config, ctx.stats);
+  const byId = (id: string) => derived.find((entry) => entry.def.id === id);
 
-  const fateBox = el(
-    "div",
-    { cls: "cs-fate-box" },
-    renderFateDice(ctx),
-    el(
-      "div",
-      { cls: "cs-fate-main" },
-      el("span", { cls: "cs-field-label", text: "Судьба" }),
-      hint(
-        el("div", { cls: "cs-fate-value", text: String(r.fate) }),
-        "Кубы судьбы, вытянутые в начале сессии.\nДвойной клик (или долгое нажатие) — настройки.",
-      ),
-    ),
-  );
-  fateBox.addEventListener("dblclick", () => ctx.openFate());
-  bindLongPress(fateBox, () => ctx.openFate());
-
-  const luck = el("div", { cls: "cs-luck" });
-  const luckValue = el("div", { cls: "cs-luck-value", text: `${r.luck.max} / ${r.luck.left}` });
-  const luckControls = el(
-    "div",
-    { cls: "cs-luck-controls" },
-    el("span", { cls: "cs-luck-label", text: "было" }),
-    iconButton("−", "Уменьшить «было»", () => {
-      r.luck.max = Math.max(0, r.luck.max - 1);
-      ctx.commit();
-    }),
-    iconButton("+", "Увеличить «было»", () => {
-      r.luck.max += 1;
-      ctx.commit();
-    }),
-    el("span", { cls: "cs-luck-label", text: "осталось" }),
-    iconButton("−", "Уменьшить «осталось»", () => {
-      r.luck.left = Math.max(0, r.luck.left - 1);
-      ctx.commit();
-    }),
-    iconButton("+", "Увеличить «осталось»", () => {
-      r.luck.left += 1;
-      ctx.commit();
-    }),
-  );
-  luck.append(luckValue, luckControls);
-  luckValue.addEventListener("click", () => luck.classList.toggle("cs-luck--open"));
-  hint(luckValue, "Нажмите, чтобы показать управление счётчиками");
-
-  const resources = el(
-    "div",
-    { cls: "cs-resource-grid" },
-    labeled("Удача", luck),
-    labeled("Душа", numberField(ctx, r.soul, (v) => (r.soul = v), 100)),
-    labeled("Порча", numberField(ctx, r.corruption, (v) => (r.corruption = v))),
-    labeled("Стресс", hint(numberField(ctx, r.stress, (v) => (r.stress = v)), stressHint(r.stress, ctx.stats["stat.will"]?.total ?? 0))),
-    labeled("Бессонница", numberField(ctx, r.insomnia, (v) => (r.insomnia = v))),
-    labeled("Истощение", numberField(ctx, r.exhaustion, (v) => (r.exhaustion = v))),
-    labeled(
-      "Жрец (ОБМ)",
-      el("input", {
-        cls: "cs-check",
-        attr: { type: "checkbox" },
-        on: {
-          change: (ev) => {
-            r.priest = (ev.target as HTMLInputElement).checked;
-            ctx.commit();
-          },
-        },
-      }),
-    ),
-  );
-
-  const mttRow = el(
-    "div",
-    { cls: "cs-mtt" },
-    hint(
-      el("div", { cls: "cs-mtt-value", text: formatSigned(mtt.total) }),
-      [
-        "МТТ — плоское значение, вычитаемое из входящего урона",
-        `Телосложение (таблица): ${mtt.cons}`,
-        `Уровень (таблица): ${mtt.level}`,
-        `Особенности: ${mtt.feature}`,
-        `Предметы: ${mtt.item}`,
-        `От мастера: ${mtt.gm}`,
-        mtt.override !== null ? `Ручное переопределение: ${mtt.override}` : "",
-        `Итог: ${formatSigned(mtt.total)}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    ),
-    el(
-      "div",
-      { cls: "cs-mtt-fields" },
-      labeled("Особ.", numberInput(c.mtt.feature, (v) => {
-        c.mtt.feature = v;
+  const energyDef = byId("derived.energy");
+  const energySquare = r.priest
+    ? numberSquare("ОБМ", r.obm, (v) => {
+        r.obm = v;
         ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-      labeled("Предм.", numberInput(c.mtt.item, (v) => {
-        c.mtt.item = v;
+      }, { onCommit: () => ctx.commit(), note: "вместо Энергии" })
+    : numberSquare("Энергия", r.energy || energyDef?.value || 0, (v) => {
+        r.energy = v;
         ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-      labeled("Мастер", numberInput(c.mtt.gm, (v) => {
-        c.mtt.gm = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-      labeled("Ручн.", numberInput(c.mtt.override ?? 0, (v) => {
-        c.mtt.override = v === 0 ? null : v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-    ),
-  );
+      }, { onCommit: () => ctx.commit(), note: energyDef?.def.label ?? "" });
 
-  const info = el(
-    "div",
-    { cls: "cs-info-grid" },
-    labeled("Репутация", numberField(ctx, c.info.reputation, (v) => (c.info.reputation = v))),
-    labeled("Уровень", numberField(ctx, c.info.level, (v) => (c.info.level = v))),
-    labeled("Опыт", numberField(ctx, c.info.experience, (v) => (c.info.experience = v))),
-    labeled("Сл. уровень", numberField(ctx, c.info.nextLevel, (v) => (c.info.nextLevel = v))),
-  );
-
-  return section("Ресурсы", "cs-section-resources", fateBox, resources, mttRow, info);
-}
-
-function numberField(ctx: SheetContext, value: number, setter: (v: number) => void, max?: number): HTMLInputElement {
-  return numberInput(value, (v) => {
-    setter(v);
+  const stressSquare = numberSquare("Стресс", r.stress, (v) => {
+    r.stress = v;
     ctx.save();
-  }, { onCommit: () => ctx.commit(), max });
+  }, { onCommit: () => ctx.commit(), note: "см. подсказку" });
+
+  // Сетка 4×3, как в бланке: три ряда по четыре квадрата.
+  const grid = el(
+    "div",
+    { cls: "cs-squares cs-squares--4" },
+    renderFate(ctx),
+    numberSquare("Душа", r.soul, (v) => {
+      r.soul = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit(), max: 100 }),
+    numberSquare("Порча", r.corruption, (v) => {
+      r.corruption = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit() }),
+    energySquare,
+    ...["derived.ap", "derived.run", "derived.jump", "derived.carry"].map((id) => derivedSquare(byId(id))),
+    derivedSquare(byId("derived.lift")),
+    stressSquare,
+    numberSquare("Бессон.", r.insomnia, (v) => {
+      r.insomnia = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit() }),
+    numberSquare("Истощ.", r.exhaustion, (v) => {
+      r.exhaustion = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit() }),
+  );
+
+  const stressBox = stressSquare.querySelector(".cs-square-box");
+  if (stressBox) hint(stressBox as HTMLElement, stressHint(r.stress, ctx.stats["stat.will"]?.total ?? 0));
+
+  const wrapper = el(
+    "div",
+    { cls: "cs-block" },
+    bar("Ресурсы", [
+      barTool("кубы", "Кубы судьбы и траты", () => ctx.openFate()),
+      barTool(r.priest ? "ОБМ" : "Энергия", "Жрец: ОБМ вместо Энергии", () => {
+        r.priest = !r.priest;
+        ctx.commit();
+      }),
+    ]),
+    panelTight(grid),
+  );
+
+  return wrapper;
 }
 
-function formatSigned(value: number): string {
-  return value > 0 ? `-${value}` : String(value);
+function derivedSquare(entry: DerivedValue | undefined): HTMLElement {
+  if (!entry) return el("span", { cls: "cs-square" });
+  const node = valueSquare(entry.def.name, String(entry.value), undefined, entry.def.label);
+  return hint(node, `${entry.def.name} (${entry.def.label})\n${entry.def.hint}\nЗначение: ${entry.value}`);
 }
 
 /* ---------- Кубы судьбы ---------- */
 
-function renderFateDice(ctx: SheetContext): HTMLElement {
+function renderFate(ctx: SheetContext): HTMLElement {
   const column = el("div", { cls: "cs-fate-dice" });
   const r = ctx.character.resources;
   for (const die of ctx.config.fateDice.dice) {
@@ -282,11 +251,7 @@ function renderFateDice(ctx: SheetContext): HTMLElement {
     const remaining = Math.max(0, total - spent);
     for (let i = 0; i < remaining; i += 1) {
       const color = ctx.plugin.settings.dieColors[die.id] ?? die.color;
-      const icon = el("div", {
-        cls: "cs-die",
-        text: die.code,
-        style: { background: color },
-      });
+      const icon = el("div", { cls: "cs-die", text: die.code, style: { background: color } });
       hint(icon, `${die.name}: ${die.hint}\nДвойной клик или долгое нажатие — потратить`);
       const spend = () => {
         r.fateDiceSpent[die.id] = Math.min(total, (r.fateDiceSpent[die.id] ?? 0) + 1);
@@ -297,8 +262,19 @@ function renderFateDice(ctx: SheetContext): HTMLElement {
       column.append(icon);
     }
   }
-  if (column.childElementCount === 0) column.append(el("div", { cls: "cs-die-empty", text: "—" }));
-  return column;
+  if (column.childElementCount === 0) column.append(el("div", { cls: "cs-die-empty", text: "·" }));
+
+  const box = el("div", { cls: "cs-square-box cs-square-box--button", text: String(r.fate) });
+  box.addEventListener("click", () => ctx.openFate());
+  hint(box, "Кубы судьбы, вытянутые в начале сессии.\nНажатие — настройки Судьбы.");
+
+  return el(
+    "div",
+    { cls: "cs-square" },
+    el("div", { cls: "cs-fate-cell" }, column, box),
+    el("span", { cls: "cs-square-label", text: "Судьба" }),
+    el("span", { cls: "cs-square-note", text: "кубы" }),
+  );
 }
 
 function bindLongPress(target: HTMLElement, action: () => void, ms = 550): void {
@@ -314,63 +290,131 @@ function bindLongPress(target: HTMLElement, action: () => void, ms = 550): void 
       action();
     }, ms);
   });
-  for (const event of ["pointerup", "pointerleave", "pointercancel"]) {
-    target.addEventListener(event, stop);
-  }
+  for (const event of ["pointerup", "pointerleave", "pointercancel"]) target.addEventListener(event, stop);
 }
 
-/* ---------- Зоны и ОБ ---------- */
+/* ---------- Зоны поражения и ОБ ---------- */
 
 function renderZones(ctx: SheetContext): HTMLElement {
   const armor = computeArmor(ctx.character, ctx.config);
   const roll = ctx.character.zoneRoll;
-  const rollInput = numberInput(roll ?? 0, (v) => {
-    ctx.character.zoneRoll = v > 0 ? Math.min(100, Math.max(1, Math.round(v))) : null;
-    ctx.save();
-  }, { onCommit: () => ctx.commit(), min: 1, max: 100, cls: "cs-zone-roll" });
-  const rollRow = el(
+  const list = el("div", { cls: "cs-zones" });
+  const wrapper = el(
     "div",
-    { cls: "cs-zone-roll-row" },
-    hint(el("span", { cls: "cs-field-label", text: "Бросок 1d100" }), "Введите результат броска, чтобы подсветить зону попадания"),
-    rollInput,
-    button("сброс", () => {
-      ctx.character.zoneRoll = null;
-      ctx.commit();
-    }, "cs-btn-small"),
+    { cls: "cs-block" },
+    el("div", { cls: "cs-zones-row" }, bar("Зона поражения / Очки брони"), list),
   );
 
-  const table = el("div", { cls: "cs-zone-table" });
-  table.append(
-    el(
-      "div",
-      { cls: "cs-zone-table-head" },
-      el("span", { text: "Зона" }),
-      el("span", { text: "d100" }),
-      el("span", { text: "×урон" }),
-      el("span", { text: "ОБ" }),
-    ),
-  );
+  const pop = createPopover(wrapper, (root) => {
+    root.append(
+      popRow(
+        "Бросок 1d100",
+        numberInput(roll ?? 0, (v) => {
+          ctx.character.zoneRoll = v > 0 ? Math.min(100, Math.max(1, Math.round(v))) : null;
+          ctx.save();
+        }, { onCommit: () => ctx.commit(), min: 1, max: 100, cls: "cs-pop-input" }),
+        miniButton("сброс", () => {
+          ctx.character.zoneRoll = null;
+          ctx.commit();
+        }, "Снять подсветку"),
+      ),
+    );
+  });
+
+  const hovered = el("div", { cls: "cs-pop-title", text: "" });
+  const detail = el("div", { cls: "cs-pop-text", text: "" });
+  pop.root.prepend(hovered, detail);
+
   for (const zone of ctx.config.hitZones.zones) {
     const zoneArmor = armor[zone.id];
     const hit = roll !== null && roll >= zone.from && roll <= zone.to;
-    table.append(
-      el(
-        "div",
-        { cls: ["cs-zone-table-row", hit ? "cs-zone-table-row--hit" : ""].join(" ") },
-        el("span", { text: zone.name }),
-        el("span", { cls: "cs-muted", text: `${zone.from}–${zone.to}` }),
-        el("span", { cls: "cs-muted", text: zone.coef > 1 ? `×${zone.coef}` : "×1" }),
-        hint(el("span", { cls: "cs-zone-ob", text: String(zoneArmor.total) }), armorHint(zoneArmor)),
-      ),
+    const cell = el(
+      "div",
+      { cls: ["cs-zone", hit ? "cs-zone--hit" : ""].filter(Boolean).join(" ") },
+      el("span", { cls: "cs-zone-name", text: zone.name }),
+      el("div", { cls: "cs-zone-ob", text: String(zoneArmor.total) }),
+      el("span", { cls: "cs-zone-range", text: `${zone.from}–${zone.to}` }),
     );
+    hint(cell, armorHint(zoneArmor));
+    cell.addEventListener("click", () => {
+      hovered.setText(zone.name);
+      detail.setText(
+        [
+          `Урон: ×${zone.coef > 1 ? zone.coef : 1}`,
+          armorHint(zoneArmor),
+        ].join("\n"),
+      );
+      placePopover(pop, cell, wrapper);
+      pop.toggle();
+    });
+    list.append(cell);
   }
-  return section("Зона поражения / Очки брони", "cs-section-zones", rollRow, table);
+
+  return wrapper;
+}
+
+/* ---------- МТТ и итоги ---------- */
+
+function renderCombat(ctx: SheetContext): HTMLElement {
+  const c = ctx.character;
+  const mtt = computeMtt(c, ctx.config, ctx.stats);
+  const box = el("div", { cls: "cs-mtt-box", text: formatSigned(mtt.total) });
+  hint(
+    box,
+    [
+      "МТТ — плоское значение, вычитаемое из входящего урона",
+      `Телосложение (таблица): ${mtt.cons}`,
+      `Уровень (таблица): ${mtt.level}`,
+      `Особенности: ${mtt.feature}`,
+      `Предметы: ${mtt.item}`,
+      `От мастера: ${mtt.gm}`,
+      mtt.override !== null ? `Ручное переопределение: ${mtt.override}` : "",
+      `Итог: ${formatSigned(mtt.total)}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+  const wrapper = el(
+    "div",
+    { cls: "cs-combat" },
+    el("span", { cls: "cs-mtt-label", text: "МТТ" }),
+    box,
+  );
+
+  // Ручные поля — только в подсказке-панели, как и бросок 1d100 у зон.
+  const pop = createPopover(wrapper, (root) => {
+    const field = (label: string, value: number, set: (v: number) => void) =>
+      popRow(label, numberInput(value, (v) => {
+        set(v);
+        ctx.save();
+      }, { onCommit: () => ctx.commit(), cls: "cs-pop-input" }));
+    root.append(
+      el("div", { cls: "cs-pop-title", text: "МТТ: поправки" }),
+      field("Особенности", c.mtt.feature, (v) => (c.mtt.feature = v)),
+      field("Предметы", c.mtt.item, (v) => (c.mtt.item = v)),
+      field("Мастер", c.mtt.gm, (v) => (c.mtt.gm = v)),
+      field("Ручное", c.mtt.override ?? 0, (v) => (c.mtt.override = v === 0 ? null : v)),
+    );
+  });
+  box.classList.add("cs-mtt-box--button");
+  box.addEventListener("click", () => {
+    placePopover(pop, box, wrapper);
+    pop.toggle();
+  });
+
+  return wrapper;
+}
+
+function formatSigned(value: number): string {
+  return value > 0 ? `-${value}` : String(value);
 }
 
 /* ---------- Ранения ---------- */
 
 function renderWounds(ctx: SheetContext): HTMLElement {
   const wounds = computeWounds(ctx.character, ctx.config);
+  const perStage = ctx.config.wounds.cellsPerStage;
   const grid = el("div", { cls: "cs-wounds" });
   const cells: HTMLDivElement[] = [];
   let paint: boolean | null = null;
@@ -383,16 +427,29 @@ function renderWounds(ctx: SheetContext): HTMLElement {
     cells[index]?.toggleClass("cs-wound-cell--crossed", value);
   };
 
+  // Сетка 5×2, как в бланке: название стадии над полоской из пяти ячеек.
   ctx.config.wounds.stages.forEach((stage, stageIndex) => {
     const row = el(
       "div",
-      { cls: ["cs-wound-row", stageIndex === wounds.stageIndex ? "cs-wound-row--current" : ""].join(" ") },
-      el("span", { cls: "cs-wound-name", text: `${stage.name} (ОГЛШ ${stage.oglsh})` }),
+      {
+        cls: ["cs-wound-stage", stageIndex === wounds.stageIndex ? "cs-wound-stage--current" : ""]
+          .filter(Boolean)
+          .join(" "),
+      },
+      el(
+        "div",
+        { cls: "cs-wound-head" },
+        el("span", { cls: "cs-wound-name", text: stage.name }),
+        hint(el("span", { cls: "cs-wound-bar", text: String(stage.oglsh) }), `ОГЛШ ${stage.oglsh}: штраф ко всем проверкам`),
+      ),
+      el("div", { cls: "cs-wound-cells" }),
     );
-    for (let i = 0; i < ctx.config.wounds.cellsPerStage; i += 1) {
-      const index = stageIndex * ctx.config.wounds.cellsPerStage + i;
+    const cellHolder = row.querySelector(".cs-wound-cells") as HTMLElement;
+
+    for (let i = 0; i < perStage; i += 1) {
+      const index = stageIndex * perStage + i;
       const cell = el("div", {
-        cls: ["cs-wound-cell", ctx.character.wounds[index] ? "cs-wound-cell--crossed" : ""].join(" "),
+        cls: ["cs-wound-cell", ctx.character.wounds[index] ? "cs-wound-cell--crossed" : ""].filter(Boolean).join(" "),
         attr: { "data-index": index },
       });
       cells[index] = cell;
@@ -411,8 +468,9 @@ function renderWounds(ctx: SheetContext): HTMLElement {
         apply(index, paint);
         lastIndex = index;
       });
-      row.append(cell);
+      cellHolder.append(cell);
     }
+    hint(row, `${stage.name}: оглушение -${stage.oglsh}`);
     grid.append(row);
   });
 
@@ -436,111 +494,119 @@ function renderWounds(ctx: SheetContext): HTMLElement {
   };
   for (const event of ["pointerup", "pointercancel", "pointerleave"]) grid.addEventListener(event, finish);
 
-  return section(
-    "Полученные ранения",
-    "cs-section-wounds",
-    el(
-      "div",
-      { cls: "cs-wound-status" },
-      hint(
-        el("span", { cls: "cs-wound-stage", text: `${wounds.stage.name} · ОГЛШ ${wounds.oglsh}` }),
-        `Зачёркнуто ячеек: ${wounds.crossed} из ${wounds.total}\nШтраф ко всем броскам: -${wounds.oglsh}\n\nСвайп слева-направо — зачеркнуть, справа-налево — очистить`,
-      ),
-      el("span", { cls: "cs-muted", text: "свайп → зачеркнуть, ← очистить" }),
-    ),
-    grid,
+  const status = hint(
+    el("span", { cls: "cs-wound-status", text: `${wounds.stage.name} · ОГЛШ ${wounds.oglsh}` }),
+    [
+      `Зачёркнуто ячеек: ${wounds.crossed} из ${wounds.total}`,
+      `Штраф ко всем броскам: -${wounds.oglsh}`,
+      "Свайп вправо — зачеркнуть, влево — очистить",
+    ].join("\n"),
+  );
+
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Полученные ранения", [status]),
+    panel(grid),
   );
 }
 
 /* ---------- Оружие ---------- */
 
 function renderWeapons(ctx: SheetContext): HTMLElement {
-  const body = el("div", { cls: "cs-weapons" });
+  const body = el("div", { cls: "cs-table cs-weapons" });
   const weapons = ctx.character.equipment.filter((item) => item.kind === "weapon" && item.place === "V");
 
   const head = el(
     "div",
-    { cls: "cs-weapon-row cs-weapon-row--head" },
+    { cls: "cs-table-head" },
     hint(el("span", { text: "" }), "Предварительный бонус к проверке броска"),
-    ...["Название", "Тип", "Точ.", "Зам.", "Урон", "Ск.", "Над.", "Дальн.", "Особое"].map((t) => el("span", { text: t })),
+    ...["Название", "Тип", "Точ.", "Зам.", "Урон", "Ск.", "Над.", "Дальн.", "Особое"].map((t) =>
+      el("span", { text: t }),
+    ),
   );
   body.append(head);
 
-  if (weapons.length === 0) body.append(emptyRow("Нет надетого оружия (место хранения V на листе 2)"));
+  const damageNames = new Map(ctx.config.damageTypes.types.map((type) => [type.id, type.name]));
 
-  for (const item of weapons) {
+  for (const item of weapons.slice(0, WEAPON_ROWS)) {
     if (!item.weapon) continue;
-    const check = computeWeaponCheck(ctx.character, item, {
-      config: ctx.config,
-      stats: ctx.stats,
-      stress: ctx.character.resources.stress,
-      oglsh: ctx.oglsh,
-    });
-    const bonusCell = hint(el("div", { cls: "cs-weapon-bonus", text: String(check.total) }), weaponHint(check));
-    const nameCell = el("span", { cls: "cs-link", text: item.name || "Без названия" });
-    nameCell.addEventListener("click", () => ctx.openWeapon(item));
-
-    const damageNames = new Map(ctx.config.damageTypes.types.map((type) => [type.id, type.name]));
-    const damageCell = hint(
-      el(
-        "div",
-        { cls: "cs-weapon-damage" },
-        ...item.weapon.damages.map((entry) =>
-          el("span", { cls: "cs-damage-entry", text: `${entry.dice} ${entry.typeId}` }),
-        ),
-      ),
-      item.weapon.damages.map((entry) => `${damageNames.get(entry.typeId) ?? entry.typeId}: ${entry.dice}`).join("\n") || "—",
-    );
-
-    const bonusDefs = item.weapon.bonusIds
-      .map((id) => ctx.config.weaponBonuses.bonuses.find((b) => b.id === id))
-      .filter((def): def is NonNullable<typeof def> => Boolean(def));
-    const specialNodes: HTMLElement[] = bonusDefs.map((def) =>
-      el("span", {
-        cls: def.checkBonus > 0 ? "cs-positive" : def.checkBonus < 0 ? "cs-negative" : "cs-muted",
-        text: def.name,
-      }),
-    );
-    if (item.weapon.special) specialNodes.push(el("span", { cls: "cs-muted", text: item.weapon.special }));
-    const specialCell = hint(
-      el("div", { cls: "cs-weapon-special" }, ...specialNodes),
-      bonusDefs.length + (item.weapon.special ? 1 : 0) > 0
-        ? [
-            ...bonusDefs.map((def) => `${def.name}: ${def.hint}`),
-            item.weapon.special,
-          ]
-            .filter(Boolean)
-            .join("\n")
-        : "—",
-    );
-
-    body.append(
-      el(
-        "div",
-        { cls: "cs-weapon-row" },
-        bonusCell,
-        nameCell,
-        el("span", { text: item.weapon.typeId }),
-        el("span", { cls: "cs-num-cell", text: formatPlus(item.weapon.accuracy) }),
-        el("span", { text: item.weapon.notice }),
-        damageCell,
-        el("span", { cls: "cs-num-cell", text: String(item.weapon.speed) }),
-        el("span", { text: item.weapon.reliability }),
-        el("span", { text: item.weapon.range }),
-        specialCell,
-      ),
-    );
+    body.append(renderWeaponRow(ctx, item, damageNames));
+  }
+  for (let i = weapons.length; i < WEAPON_ROWS; i += 1) {
+    body.append(el("div", { cls: "cs-table-row cs-table-empty" }, ...Array.from({ length: 10 }, () => el("span"))));
   }
 
-  const addButton = button("+ оружие", () => {
-    const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
-    item.place = "V";
-    ctx.character.equipment.push(item);
-    ctx.commit();
-    ctx.openWeapon(item);
-  });
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Оружие", [
+      barTool("+", "Добавить оружие", () => {
+        const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
+        item.place = "V";
+        ctx.character.equipment.push(item);
+        ctx.commit();
+        ctx.openWeapon(item);
+      }),
+    ]),
+    body,
+  );
+}
 
-  return section("Оружие", "cs-section-weapons", body, el("div", { cls: "cs-section-actions" }, addButton));
+function renderWeaponRow(
+  ctx: SheetContext,
+  item: EquipmentItem,
+  damageNames: Map<string, string>,
+): HTMLElement {
+  if (!item.weapon) return el("div");
+  const check = computeWeaponCheck(ctx.character, item, {
+    config: ctx.config,
+    stats: ctx.stats,
+    stress: ctx.character.resources.stress,
+    oglsh: ctx.oglsh,
+  });
+  const bonusCell = hint(el("div", { cls: "cs-weapon-bonus", text: String(check.total) }), weaponHint(check));
+  const nameCell = el("span", { cls: "cs-link", text: item.name || "Без названия" });
+  nameCell.addEventListener("click", () => ctx.openWeapon(item));
+
+  const damageCell = hint(
+    el(
+      "div",
+      { cls: "cs-weapon-damage" },
+      ...item.weapon.damages.map((entry) => el("span", { cls: "cs-damage-entry", text: `${entry.dice} ${entry.typeId}` })),
+    ),
+    item.weapon.damages.map((entry) => `${damageNames.get(entry.typeId) ?? entry.typeId}: ${entry.dice}`).join("\n") || "—",
+  );
+
+  const bonusDefs = item.weapon.bonusIds
+    .map((id) => ctx.config.weaponBonuses.bonuses.find((b) => b.id === id))
+    .filter((def): def is NonNullable<typeof def> => Boolean(def));
+  const specialNodes: HTMLElement[] = bonusDefs.map((def) =>
+    el("span", {
+      cls: def.checkBonus > 0 ? "cs-positive" : def.checkBonus < 0 ? "cs-negative" : "cs-muted",
+      text: def.name,
+    }),
+  );
+  if (item.weapon.special) specialNodes.push(el("span", { cls: "cs-muted", text: item.weapon.special }));
+  const specialCell = hint(
+    el("div", { cls: "cs-weapon-special" }, ...specialNodes),
+    [...bonusDefs.map((def) => `${def.name}: ${def.hint}`), item.weapon.special].filter(Boolean).join("\n") || "—",
+  );
+
+  return el(
+    "div",
+    { cls: "cs-table-row" },
+    bonusCell,
+    nameCell,
+    el("span", { cls: "cs-center", text: item.weapon.typeId }),
+    el("span", { cls: "cs-num-cell", text: formatPlus(item.weapon.accuracy) }),
+    el("span", { cls: "cs-center", text: item.weapon.notice }),
+    damageCell,
+    el("span", { cls: "cs-num-cell", text: String(item.weapon.speed) }),
+    el("span", { cls: "cs-center", text: item.weapon.reliability }),
+    el("span", { cls: "cs-center", text: item.weapon.range }),
+    specialCell,
+  );
 }
 
 function formatPlus(value: number): string {
@@ -552,59 +618,79 @@ function formatPlus(value: number): string {
 
 function renderSkills(ctx: SheetContext): HTMLElement {
   const wrapper = el("div", { cls: "cs-skills" });
+  const groups = new Map(ctx.config.skills.groups.map((group) => [group.id, group]));
 
-  for (const group of ctx.config.skills.groups) {
-    const skills = ctx.character.skills.filter((skill) => skill.groupId === group.id);
-    if (skills.length === 0) continue;
-    const block = el("div", { cls: "cs-skill-group" });
-    block.append(el("div", { cls: "cs-skill-group-title", text: group.name }));
+  for (const columnIds of SKILL_COLUMNS) {
+    const column = el("div", { cls: "cs-skill-column" });
+    for (const groupId of columnIds) {
+      const group = groups.get(groupId);
+      if (!group) continue;
+      const skills = ctx.character.skills.filter((skill) => skill.groupId === groupId);
+      if (skills.length === 0) continue;
 
-    for (const skill of skills) {
-      const check = computeSkillCheck(ctx.character, skill, {
-        config: ctx.config,
-        stats: ctx.stats,
-        stress: ctx.character.resources.stress,
-        oglsh: ctx.oglsh,
-      });
-      const invalid = skillValidation(ctx.character, skill);
-
-      const editableName = Boolean(skill.slot || skill.custom);
-      const nameNode = editableName
-        ? textInput(skill.name, (v) => {
-            skill.name = v;
-            ctx.save();
-          }, { onCommit: () => ctx.commit(), cls: "cs-skill-custom-name" })
-        : el("span", { cls: "cs-skill-name", text: skill.name });
-
-      const dots = renderDifficultyDots(skill.difficulty);
-      const row = el(
-        "div",
-        { cls: ["cs-skill-row", invalid ? "cs-invalid" : ""].join(" ") },
-        dots,
-        nameNode,
-        numberInput(skill.value, (v) => {
-          skill.value = v;
-          ctx.save();
-        }, { onCommit: () => ctx.commit(), cls: "cs-skill-value" }),
-        hint(el("span", { cls: "cs-skill-pre", text: String(check.preSum) }), skillHint(check)),
-        renderAddSlotButton(ctx, skill),
-        skill.custom ? iconButton("✕", "Удалить навык", () => {
-          ctx.character.skills = ctx.character.skills.filter((s) => s.id !== skill.id);
-          ctx.commit();
-        }) : el("span", { cls: "cs-icon-spacer" }),
-      );
-      if (invalid) hint(row, invalid);
-      block.append(row);
+      const block = el("div", { cls: "cs-skill-group" });
+      block.append(el("div", { cls: "cs-skill-group-title", text: group.name }));
+      for (const skill of skills) block.append(renderSkillRow(ctx, skill));
+      column.append(block);
     }
-    wrapper.append(block);
+    wrapper.append(column);
   }
 
-  return section(
-    "Навыки",
-    "cs-section-skills",
-    el("div", { cls: "cs-muted cs-skills-note", text: "Предварительная сумма — {Характеристика} + {Навык} без куба 1d10. Штраф −3 при значении навыка ниже 1." }),
+  return el(
+    "div",
+    { cls: "cs-block cs-block--skills" },
+    bar("Навыки", [
+      barTool(
+        "?",
+        "Предварительная сумма — {Характеристика} + {Навык} без куба 1d10. Штраф −3 при значении навыка ниже 1.",
+        () => undefined,
+      ),
+    ]),
     wrapper,
   );
+}
+
+function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
+  const check = computeSkillCheck(ctx.character, skill, {
+    config: ctx.config,
+    stats: ctx.stats,
+    stress: ctx.character.resources.stress,
+    oglsh: ctx.oglsh,
+  });
+  const invalid = skillValidation(ctx.character, skill);
+  const editableName = Boolean(skill.slot || skill.custom);
+
+  const nameNode = editableName
+    ? textInput(skill.name, (v) => {
+        skill.name = v;
+        ctx.save();
+      }, { onCommit: () => ctx.commit(), cls: "cs-skill-custom-name" })
+    : el("span", { cls: "cs-skill-name", text: skill.name });
+
+  const row = el(
+    "div",
+    { cls: ["cs-skill-row", invalid ? "cs-invalid" : ""].filter(Boolean).join(" ") },
+    renderDifficultyDots(skill.difficulty),
+    nameNode,
+    numberInput(skill.value, (v) => {
+      skill.value = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit(), cls: "cs-skill-value" }),
+    hint(el("span", { cls: "cs-skill-pre", text: String(check.preSum) }), skillHint(check)),
+    el(
+      "span",
+      { cls: "cs-skill-extras" },
+      renderAddSlotButton(ctx, skill),
+      skill.custom
+        ? iconButton("✕", "Удалить навык", () => {
+            ctx.character.skills = ctx.character.skills.filter((s) => s.id !== skill.id);
+            ctx.commit();
+          })
+        : null,
+    ),
+  );
+  if (invalid) hint(row, invalid);
+  return row;
 }
 
 function renderDifficultyDots(difficulty: number): HTMLElement {
@@ -618,33 +704,56 @@ function renderDifficultyDots(difficulty: number): HTMLElement {
     }
     dots.append(column);
   }
-  if (count > 0) hint(dots, `Коэффициент сложности прокачки: ×${difficulty}\nТочек: ${count} (по 3 в столбце — как на кубике d6)`);
+  if (count > 0) {
+    hint(dots, `Коэффициент сложности прокачки: ×${difficulty}\nТочек: ${count} (по 3 в столбце — как на кубике d6)`);
+  }
   return dots;
 }
 
 /** Кнопка «+» для навыков-слотов (Фехтование, Знание языка, Школа, Аспект, Эксперт и т.п.). */
 function renderAddSlotButton(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
-  if (!skill.slot) return el("span", { cls: "cs-icon-spacer" });
+  if (!skill.slot) return el("span");
   const match = /^(skill\.[a-zA-Z]+)\.(\d+)$/.exec(skill.id);
-  if (!match) return el("span", { cls: "cs-icon-spacer" });
+  if (!match) return el("span");
   const base = match[1];
   return iconButton("+", "Добавить ещё один такой навык", () => {
-    const siblings = ctx.character.skills.filter((s) => /^skill\.[a-zA-Z]+\.\d+$/.test(s.id) && s.id.startsWith(`${base}.`));
+    const siblings = ctx.character.skills.filter(
+      (s) => /^skill\.[a-zA-Z]+\.\d+$/.test(s.id) && s.id.startsWith(`${base}.`),
+    );
     let nextIndex = 1;
     for (const sibling of siblings) {
       const num = Number(sibling.id.slice(base.length + 1));
       if (Number.isFinite(num) && num >= nextIndex) nextIndex = num + 1;
     }
-    const newSkill: CharacterSkill = {
-      ...skill,
-      id: `${base}.${nextIndex}`,
-      value: 0,
-      slot: true,
-      custom: true,
-    };
+    const newSkill: CharacterSkill = { ...skill, id: `${base}.${nextIndex}`, value: 0, slot: true, custom: true };
     const anchor = siblings.find((s) => s.id === skill.id) ?? siblings[siblings.length - 1] ?? skill;
     const lastIndex = ctx.character.skills.indexOf(anchor);
     ctx.character.skills.splice(lastIndex + 1, 0, newSkill);
     ctx.commit();
   });
+}
+
+/* ---------- Подвал ---------- */
+
+function renderLegend(ctx: SheetContext): HTMLElement {
+  const info = ctx.character.info;
+  const cell = (label: string, value: number, set: (v: number) => void) =>
+    el(
+      "div",
+      { cls: "cs-legend-cell" },
+      el("span", { cls: "cs-line-label", text: label }),
+      numberInput(value, (v) => {
+        set(v);
+        ctx.save();
+      }, { onCommit: () => ctx.commit(), cls: "cs-legend-input" }),
+    );
+
+  return el(
+    "div",
+    { cls: "cs-legend" },
+    cell("Репутация", info.reputation, (v) => (info.reputation = v)),
+    cell("Уровень", info.level, (v) => (info.level = v)),
+    cell("Опыт", info.experience, (v) => (info.experience = v)),
+    cell("Сл. уровень", info.nextLevel, (v) => (info.nextLevel = v)),
+  );
 }

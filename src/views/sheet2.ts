@@ -1,111 +1,127 @@
-import { el, hint, numberInput, textInput, button, iconButton, selectField } from "../ui/dom.ts";
-import { section, labeled, emptyRow, type SheetContext } from "./common.ts";
+import { el, hint, numberInput, textInput, iconButton, selectField } from "../ui/dom.ts";
+import { bar, barTool, page, panel, sheetHeader } from "../ui/sheet.ts";
+import type { SheetContext } from "./common.ts";
 import { defaultEquipmentItem } from "../model/character.ts";
 import { PromptModal } from "../ui/modals.ts";
 import type { EquipmentItem } from "../model/types.ts";
 
+/** Строк в каждой из двух таблиц снаряжения (как на бланке). */
+const GEAR_ROWS = 24;
+/** Сколько строк «Иного» показывать всегда. */
+const MISC_ROWS = 5;
+
 export function renderSheet2(ctx: SheetContext): HTMLElement {
-  return el(
-    "div",
-    { cls: "cs-sheet cs-sheet-2" },
-    renderHeader(ctx),
-    el("div", { cls: "cs-columns" }, renderMoney(ctx), renderMisc(ctx), renderPlaces(ctx)),
+  const c = ctx.character;
+
+  return page(
+    "cs-sheet-2",
+    sheetHeader(
+      [
+        { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
+      ],
+      true,
+    ),
+    el(
+      "div",
+      { cls: "cs-s2-top" },
+      el("div", { cls: "cs-s2-col" }, renderMoney(ctx), renderMisc(ctx)),
+      el("div", { cls: "cs-s2-col" }, renderPlaces(ctx)),
+    ),
     renderEquipment(ctx),
   );
 }
 
-function renderHeader(ctx: SheetContext): HTMLElement {
-  const c = ctx.character;
-  return section(
-    "Персонаж",
-    "cs-section-header",
-    labeled(
-      "Имя",
-      textInput(c.name, (v) => {
-        c.name = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() }),
+/* ---------- Деньги ---------- */
+
+function renderMoney(ctx: SheetContext): HTMLElement {
+  const money = ctx.character.money;
+  const cell = (label: string, value: number, set: (v: number) => void) =>
+    el(
+      "div",
+      { cls: "cs-money-cell" },
+      el("span", { cls: "cs-line-label", text: label }),
+      el(
+        "div",
+        { cls: "cs-money-box" },
+        numberInput(value, (v) => {
+          set(v);
+          ctx.save();
+        }, { onCommit: () => ctx.commit(), min: 0 }),
+      ),
+    );
+
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Деньги", [
+      barTool("?", "1 марка = 20 ортов = 720 пфеннигов; 1 орт = 36 пфеннигов", () => undefined),
+    ]),
+    panel(
+      el(
+        "div",
+        { cls: "cs-money" },
+        cell("Марки", money.marks, (v) => (money.marks = v)),
+        cell("Орты", money.orts, (v) => (money.orts = v)),
+        cell("Пфенниги", money.pfennigs, (v) => (money.pfennigs = v)),
+      ),
+      el("div", { cls: "cs-money-rate", text: "1 марка = 20 ортов = 720 пфеннигов" }),
     ),
   );
 }
 
-function renderMoney(ctx: SheetContext): HTMLElement {
-  const money = ctx.character.money;
-  const grid = el(
-    "div",
-    { cls: "cs-money-grid" },
-    labeled("Марки", numberInput(money.marks, (v) => {
-      money.marks = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), min: 0 })),
-    labeled("Орты", numberInput(money.orts, (v) => {
-      money.orts = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), min: 0 })),
-    labeled("Пфенниги", numberInput(money.pfennigs, (v) => {
-      money.pfennigs = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), min: 0 })),
-  );
-  return section(
-    "Деньги",
-    "cs-section-money",
-    hint(el("div", { cls: "cs-muted", text: "1 марка = 20 ортов = 720 пфеннигов" }), "1 орт = 36 пфеннигов"),
-    grid,
-  );
-}
+/* ---------- Иное ---------- */
 
 function renderMisc(ctx: SheetContext): HTMLElement {
-  const list = el("div", { cls: "cs-misc-list" });
   const misc = ctx.character.misc;
-
-  const rebuild = () => {
-    list.empty();
-    misc.forEach((value, index) => {
-      list.append(
-        el(
-          "div",
-          { cls: "cs-misc-row" },
-          textInput(value, (v) => {
-            misc[index] = v;
-            ctx.save();
-          }, { onCommit: () => ctx.commit(), placeholder: "Особая вещь" }),
-          iconButton("✕", "Удалить строку", () => {
-            misc.splice(index, 1);
-            rebuild();
-            ctx.commit();
-          }),
-        ),
-      );
-    });
-    if (misc.length === 0) list.append(emptyRow("Пусто"));
-  };
-  rebuild();
-
-  return section(
-    "Иное",
-    "cs-section-misc",
-    list,
-    el("div", { cls: "cs-section-actions" }, button("+ строка", () => {
-      misc.push("");
-      rebuild();
-      ctx.commit();
-    })),
+  while (misc.length < MISC_ROWS) misc.push("");
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Иное"),
+    el("div", { cls: "cs-misc" }, ...misc.map((value, index) => renderMiscRow(ctx, index, value))),
   );
 }
+
+function renderMiscRow(ctx: SheetContext, index: number, value: string): HTMLElement {
+  const misc = ctx.character.misc;
+  return el(
+    "div",
+    { cls: "cs-misc-row" },
+    textInput(value, (v) => {
+      misc[index] = v;
+      ctx.save();
+    }, { onCommit: () => ctx.commit(), placeholder: index < MISC_ROWS ? "" : "Особая вещь" }),
+    iconButton("✕", "Очистить строку", () => {
+      misc[index] = "";
+      ctx.commit();
+    }),
+  );
+}
+
+/* ---------- Памятка по местам ---------- */
 
 function renderPlaces(ctx: SheetContext): HTMLElement {
   const c = ctx.character;
   const list = el("div", { cls: "cs-places" });
+
   for (const place of ctx.config.places.places) {
-    list.append(hint(el("div", { cls: "cs-place-row", text: `${place.code} — ${place.name}` }), place.name));
+    list.append(
+      el(
+        "div",
+        { cls: "cs-place-row" },
+        el("span", { cls: "cs-place-code", text: place.code }),
+        hint(el("span", { cls: "cs-place-name", text: place.name }), place.name),
+      ),
+    );
   }
+
   for (const place of c.places) {
     list.append(
       el(
         "div",
         { cls: "cs-place-row cs-place-row--custom" },
-        el("span", { text: place }),
+        el("span", { cls: "cs-place-code", text: place }),
+        el("span", { cls: "cs-place-name", text: "своё обозначение" }),
         iconButton("✕", "Удалить обозначение", () => {
           c.places = c.places.filter((p) => p !== place);
           ctx.commit();
@@ -114,22 +130,35 @@ function renderPlaces(ctx: SheetContext): HTMLElement {
     );
   }
 
-  const input = textInput("", () => {}, { placeholder: "Свой код, например Т" });
-  const add = button("+ обозначение", () => {
-    const value = input.value.trim();
-    if (!value || c.places.includes(value)) return;
-    c.places.push(value);
-    ctx.commit();
-  });
+  const input = textInput("", () => {}, { placeholder: "Свой код" });
+  const add = el(
+    "button",
+    {
+      cls: "cs-icon-btn",
+      text: "+",
+      on: {
+        click: () => {
+          const value = input.value.trim();
+          if (!value || c.places.includes(value)) return;
+          c.places.push(value);
+          ctx.commit();
+        },
+      },
+    },
+  );
+  hint(add, "Добавить своё обозначение места хранения");
 
-  return section(
-    "Памятка по местам хранения",
-    "cs-section-places",
-    hint(el("div", { cls: "cs-muted", text: ctx.config.places.hint ?? "" }), "В один карман — только один предмет"),
-    list,
-    el("div", { cls: "cs-inline" }, input, add),
+  return el(
+    "div",
+    { cls: "cs-block cs-block--places" },
+    bar("Памятка по местам", [
+      barTool("?", ctx.config.places.hint ?? "В один карман — только один предмет", () => undefined),
+    ]),
+    panel(list, el("div", { cls: "cs-inline" }, input, add)),
   );
 }
+
+/* ---------- Снаряжение ---------- */
 
 function placeOptions(ctx: SheetContext): { value: string; label: string }[] {
   const options = ctx.config.places.places.map((place) => ({ value: place.code, label: place.code }));
@@ -140,42 +169,44 @@ function placeOptions(ctx: SheetContext): { value: string; label: string }[] {
 }
 
 function renderEquipment(ctx: SheetContext): HTMLElement {
-  const body = el("div", { cls: "cs-equipment" });
   const items = ctx.character.equipment;
 
-  if (items.length === 0) body.append(emptyRow("Пока ничего нет"));
-
-  for (const item of items) {
-    body.append(renderEquipmentRow(ctx, item));
-  }
-
-  const actions = el(
+  return el(
     "div",
-    { cls: "cs-section-actions" },
-    button("+ предмет", () => {
-      items.push(defaultEquipmentItem("", "item"));
-      ctx.commit();
-    }),
-    button("+ оружие", () => {
-      const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
-      items.push(item);
-      ctx.commit();
-      ctx.openWeapon(item);
-    }),
-    button("+ броня", () => {
-      const item = defaultEquipmentItem("Новая броня", "armor", ctx.config);
-      items.push(item);
-      ctx.commit();
-      ctx.openArmor(item);
-    }),
+    { cls: "cs-block cs-block--gear" },
+    bar("Снаряжение", [
+      barTool("+", "Добавить предмет", () => addItem(ctx, "item")),
+      barTool("⚔", "Добавить оружие", () => addItem(ctx, "weapon")),
+      barTool("🛡", "Добавить броню", () => addItem(ctx, "armor")),
+    ]),
+    el(
+      "div",
+      { cls: "cs-gear" },
+      renderGearTable(ctx, items.slice(0, GEAR_ROWS)),
+      renderGearTable(ctx, items.slice(GEAR_ROWS, GEAR_ROWS * 2)),
+    ),
   );
-
-  return section("Снаряжение", "cs-section-equipment", body, actions);
 }
 
-function renderEquipmentRow(ctx: SheetContext, item: EquipmentItem): HTMLElement {
-  const kindMark = item.kind === "weapon" ? "⚔" : item.kind === "armor" ? "🛡" : "•";
+function renderGearTable(ctx: SheetContext, items: EquipmentItem[]): HTMLElement {
+  const table = el("div", { cls: "cs-gear-table" });
+  for (let row = 0; row < GEAR_ROWS; row += 1) {
+    const item = items[row];
+    table.append(item ? renderGearRow(ctx, item) : renderEmptyRow());
+  }
+  return table;
+}
 
+function renderEmptyRow(): HTMLElement {
+  return el(
+    "div",
+    { cls: "cs-gear-row cs-gear-row--empty" },
+    el("span", { cls: "cs-gear-place" }),
+    el("span", { cls: "cs-gear-name" }),
+  );
+}
+
+function renderGearRow(ctx: SheetContext, item: EquipmentItem): HTMLElement {
   const nameInput = textInput(item.name, (v) => {
     item.name = v;
     ctx.save();
@@ -186,7 +217,7 @@ function renderEquipmentRow(ctx: SheetContext, item: EquipmentItem): HTMLElement
     ctx.commit();
   }, { cls: "cs-place-select" });
 
-  const detailsButton = hint(
+  const details = hint(
     iconButton("ⓘ", item.details || "Подробности о месте хранения", () => {
       new PromptModal(
         ctx.app,
@@ -202,25 +233,51 @@ function renderEquipmentRow(ctx: SheetContext, item: EquipmentItem): HTMLElement
     item.details || "Подробности о месте хранения",
   );
 
-  const paramsButton =
+  const params =
     item.kind === "weapon"
       ? iconButton("⚙", "Параметры оружия", () => ctx.openWeapon(item))
       : item.kind === "armor"
         ? iconButton("⚙", "Параметры брони", () => ctx.openArmor(item))
-        : el("span", { cls: "cs-icon-spacer" });
+        : el("span");
 
-  const row = el(
+  return el(
     "div",
-    { cls: "cs-equipment-row" },
-    el("span", { cls: "cs-kind", text: kindMark }),
-    nameInput,
+    { cls: "cs-gear-row" },
     placeSelect,
-    detailsButton,
-    paramsButton,
-    iconButton("✕", "Удалить предмет", () => {
-      ctx.character.equipment = ctx.character.equipment.filter((entry) => entry.id !== item.id);
-      ctx.commit();
-    }),
+    el(
+      "div",
+      { cls: "cs-gear-name" },
+      nameInput,
+      params,
+    ),
+    el(
+      "span",
+      { cls: "cs-gear-marks" },
+      details,
+      iconButton("✕", "Удалить предмет", () => {
+        ctx.character.equipment = ctx.character.equipment.filter((entry) => entry.id !== item.id);
+        ctx.commit();
+      }),
+    ),
   );
-  return row;
+}
+
+function addItem(ctx: SheetContext, kind: "item" | "weapon" | "armor"): void {
+  const items = ctx.character.equipment;
+  if (kind === "weapon") {
+    const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
+    items.push(item);
+    ctx.commit();
+    ctx.openWeapon(item);
+    return;
+  }
+  if (kind === "armor") {
+    const item = defaultEquipmentItem("Новая броня", "armor", ctx.config);
+    items.push(item);
+    ctx.commit();
+    ctx.openArmor(item);
+    return;
+  }
+  items.push(defaultEquipmentItem("", "item"));
+  ctx.commit();
 }

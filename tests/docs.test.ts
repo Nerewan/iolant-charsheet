@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -79,6 +79,28 @@ test("правила не переписывают таблицы из config/*.
       );
     }
   }
+});
+
+test("все ресурсы из styles.css лежат в плагине", () => {
+  // Data-URI содержат вложенные url(...), поэтому сначала вырезаем их целиком.
+  const styles = read(path.join(pluginDir, "styles.css")).replace(
+    /url\(\s*["']?data:[\s\S]*?["']?\s*\)/g,
+    "",
+  );
+  const urls = [...styles.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)]
+    .map((match) => match[1].trim())
+    .filter((url) => !/^(data:|https?:|#)/.test(url));
+  const missing = urls.filter((url) => !existsSync(path.join(pluginDir, url)));
+  assert.deepEqual(missing, [], `styles.css ссылается на отсутствующие файлы: ${missing.join(", ")}`);
+});
+
+test("шрифты бланка объявлены в styles.css", () => {
+  const styles = read(path.join(pluginDir, "styles.css"));
+  for (const family of ["Iolanta Script", "Iolanta Serif"]) {
+    assert.ok(styles.includes(`font-family: "${family}"`), `нет @font-face для «${family}»`);
+  }
+  const serif = [...styles.matchAll(/--cs-(?:title|body|text)[^;]*;/g)].map((m) => m[0]).join("\n");
+  assert.ok(serif.includes("Iolanta Serif"), "в переменных типографики нет «Iolanta Serif»");
 });
 
 test("AGENTS.md остаётся картой, а не спецификацией", () => {

@@ -118,22 +118,51 @@ test("МТТ: ручное переопределение важнее расч�
   assert.equal(mtt.total, -7);
 });
 
-test("ранения: стадия и ОГЛШ считаются по числу зачёркнутых ячеек", () => {
+test("ранения: штраф включается только при переходе на следующую полоску", () => {
   const char = makeCharacter();
   const cells = config.wounds.cellsPerStage;
-  assert.equal(computeWounds(char, config).stage.oglsh, 0);
-  for (let i = 0; i < cells; i += 1) char.wounds[i] = true;
-  const second = computeWounds(char, config);
-  assert.equal(second.stageIndex, 1);
-  assert.equal(second.oglsh, config.wounds.stages[1].oglsh);
+  const stateAt = (count: number) => {
+    char.wounds = char.wounds.map((_, index) => index < count);
+    return computeWounds(char, config);
+  };
+
+  assert.equal(stateAt(0).stageIndex, 0);
+  assert.equal(stateAt(1).oglsh, 0);
+  assert.equal(stateAt(cells).stageIndex, 0, "полная полоска сама по себе штраф не даёт");
+  assert.equal(stateAt(cells).oglsh, config.wounds.stages[0].oglsh);
+  assert.equal(stateAt(cells + 1).stageIndex, 1);
+  assert.equal(stateAt(cells + 1).oglsh, config.wounds.stages[1].oglsh);
+  assert.equal(stateAt(cells * 2).stageIndex, 1);
+  assert.equal(stateAt(cells * 2 + 1).stageIndex, 2);
 });
 
-test("рана: все ячейки зачёркнуты — последняя стадия", () => {
+test("ранения: последняя стадия — с первой ячейки своей полоски", () => {
+  const char = makeCharacter();
+  const cells = config.wounds.cellsPerStage;
+  const last = config.wounds.stages.length - 1;
+  char.wounds = char.wounds.map((_, index) => index < cells * last);
+  assert.equal(computeWounds(char, config).stageIndex, last - 1);
+  char.wounds = char.wounds.map((_, index) => index < cells * last + 1);
+  const state = computeWounds(char, config);
+  assert.equal(state.stageIndex, last);
+  assert.equal(state.oglsh, config.wounds.stages[last].oglsh);
+});
+
+test("ранения: все ячейки зачёркнуты — последняя стадия", () => {
   const char = makeCharacter();
   char.wounds = char.wounds.map(() => true);
   const state = computeWounds(char, config);
+  assert.equal(state.crossed, state.total);
   assert.equal(state.stageIndex, config.wounds.stages.length - 1);
   assert.equal(state.oglsh, config.wounds.stages[config.wounds.stages.length - 1].oglsh);
+});
+
+test("ранения: зачёркивания вне порядка не учитываются", () => {
+  const char = makeCharacter();
+  for (const index of [0, 1, 4]) char.wounds[index] = true;
+  const state = computeWounds(char, config);
+  assert.equal(state.crossed, 2);
+  assert.equal(state.stageIndex, 0);
 });
 
 test("навык: предварительная сумма = характеристика + навык", () => {

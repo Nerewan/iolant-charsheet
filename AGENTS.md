@@ -6,7 +6,7 @@
 ## Границы
 
 - Разработка: `.obsidian/plugins/charsheet-dev/` (корень хранилища = корень репозитория).
-- Боевая папка: `.obsidian/plugins/iolanta-charsheet/` — только через `npm run deploy`.
+- Боевая папка: `.obsidian/plugins/iolanta-charsheet/` — только через `./deploy.sh` (он же `npm run deploy`).
 - За пределы хранилища ничего не копировать; `npm run deploy` пишет строго внутрь хранилища.
 - В git не идут: `*/data/` (персонажи), `node_modules/`, `main.js`, боевая папка.
 - Проверки кода — `npm run typecheck` и `npm test`. Финальную проверку в Obsidian делает разработчик.

@@ -30,7 +30,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     node.setAttribute(
       "style",
       Object.entries(opts.style)
-        .map(([key, value]) => `${key}:${value}`)
+        // ключи задаются в camelCase, а в атрибуте style нужен kebab-case
+        .map(([key, value]) => `${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}:${value}`)
         .join(";"),
     );
   }

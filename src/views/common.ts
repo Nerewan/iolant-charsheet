@@ -4,11 +4,13 @@ import type { StatTotal } from "../calc/stats.ts";
 import { el } from "../ui/dom.ts";
 import type CharsheetPlugin from "../main.ts";
 
+/** Всё, что нужно листам для отрисовки и правки персонажа. */
 export interface SheetContext {
   app: App;
   plugin: CharsheetPlugin;
   character: Character;
   config: ConfigBundle;
+  /** итоги характеристик (база + бонусы) */
   stats: Record<string, StatTotal>;
   /** штраф от оглушения (ранения) */
   oglsh: number;
@@ -45,6 +47,7 @@ export function valueCell(text: string | number, cls?: string): HTMLElement {
   return el("div", { cls: ["cs-value", cls].filter(Boolean).join(" "), text: String(text) });
 }
 
+/** Заглушка для пустого списка. */
 export function emptyRow(text: string): HTMLElement {
   return el("div", { cls: "cs-empty", text });
 }

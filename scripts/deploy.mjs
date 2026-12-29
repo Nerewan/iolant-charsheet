@@ -104,6 +104,27 @@ if (fs.existsSync(configSrc)) {
   }
 }
 
+/* ---------- встроенные ресурсы ---------- */
+
+// Шрифты из `assets/` подключаются из styles.css относительными путями,
+// поэтому их нужно выложить рядом с main.js.
+const assetsSrc = path.join(pluginRoot, "assets");
+const assetsDst = path.join(targetDir, "assets");
+const copiedAssets = [];
+
+if (fs.existsSync(assetsSrc)) {
+  fs.cpSync(assetsSrc, assetsDst, { recursive: true });
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else copiedAssets.push(path.relative(pluginRoot, full).split(path.sep).join("/"));
+    }
+  };
+  walk(assetsSrc);
+  copiedAssets.sort();
+}
+
 /* ---------- отчёт ---------- */
 
 const sizes = ["main.js", "styles.css"]
@@ -115,6 +136,7 @@ console.log(`✔ Плагин выложен: ${targetDir}`);
 console.log(`  версия ${manifest.version}, ${sizes}`);
 console.log(`  файлы: ${copied.join(", ")}`);
 if (copiedConfigs.length > 0) console.log(`  конфиги скопированы: ${copiedConfigs.join(", ")}`);
+if (copiedAssets.length > 0) console.log(`  ресурсы скопированы: ${copiedAssets.length} файл(ов) в assets/`);
 if (keptConfigs.length > 0) {
   console.log(`  конфиги оставлены без изменений (уже были): ${keptConfigs.join(", ")}`);
 }

@@ -180,6 +180,10 @@ export function migrateCharacter(char: Character, config: ConfigBundle): Charact
   const cells = config.wounds.stages.length * config.wounds.cellsPerStage;
   c.wounds = Array.isArray(c.wounds) ? c.wounds : [];
   while (c.wounds.length < cells) c.wounds.push(false);
+  // Ранения зачёркиваются строго по порядку: оставляем только ведущий отрезок.
+  c.wounds = c.wounds.slice(0, cells);
+  const firstGap = c.wounds.indexOf(false);
+  if (firstGap !== -1) c.wounds = c.wounds.map((value, index) => index < firstGap && value);
 
   c.equipment = Array.isArray(c.equipment) ? c.equipment : [];
   for (const item of c.equipment) {

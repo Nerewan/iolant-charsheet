@@ -1,47 +1,57 @@
-import { el, textArea, textInput, button, iconButton } from "../ui/dom.ts";
-import { section, labeled, emptyRow, type SheetContext } from "./common.ts";
+import { el, hint, textArea, textInput, iconButton } from "../ui/dom.ts";
+import { bar, barTool, page, panel, sheetHeader } from "../ui/sheet.ts";
+import type { SheetContext } from "./common.ts";
 import { makeId } from "../model/character.ts";
 import { FeatureModal } from "../ui/modals.ts";
-import type { Character } from "../model/types.ts";
+import type { Character, FeatureEntry } from "../model/types.ts";
+
+/** Строк «жизненных событий» на бланке. */
+const EVENT_ROWS = 10;
+/** Строк «Дополнительно» в каждой колонке бланка. */
+const FEATURE_ROWS = 11;
 
 export function renderSheet3(ctx: SheetContext): HTMLElement {
-  return el(
-    "div",
-    { cls: "cs-sheet cs-sheet-3" },
-    section(
-      "Персонаж",
-      "cs-section-header",
-      labeled("Имя", textInput(ctx.character.name, (v) => {
-        ctx.character.name = v;
-        ctx.save();
-      }, { onCommit: () => ctx.commit() })),
-    ),
+  const c = ctx.character;
+
+  return page(
+    "cs-sheet-3",
+    sheetHeader([
+      { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
+    ]),
     renderOrigin(ctx),
     renderEvents(ctx),
     renderFeatures(ctx),
   );
 }
 
+/* ---------- Происхождение ---------- */
+
 function renderOrigin(ctx: SheetContext): HTMLElement {
   const origin = ctx.character.story;
-  return section(
-    "Происхождение и семья",
-    "cs-section-origin",
-    textArea(origin.origin, (v) => {
-      origin.origin = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), placeholder: "Откуда родом, семья, воспитание", cls: "cs-origin" }),
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Происхождение и семья"),
+    el(
+      "div",
+      { cls: "cs-lined-text" },
+      textArea(origin.origin, (v) => {
+        origin.origin = v;
+        ctx.save();
+      }, { onCommit: () => ctx.commit(), placeholder: "Откуда родом, семья, воспитание", cls: "cs-origin" }),
+    ),
   );
 }
 
+/* ---------- Жизненные события ---------- */
+
 function renderEvents(ctx: SheetContext): HTMLElement {
   const story = ctx.character.story;
-  const list = el("div", { cls: "cs-events" });
 
-  const rebuild = () => {
-    list.empty();
+  const rebuild = (host: HTMLElement) => {
+    host.empty();
     story.events.forEach((event, index) => {
-      list.append(
+      host.append(
         el(
           "div",
           { cls: "cs-event-row" },
@@ -49,66 +59,88 @@ function renderEvents(ctx: SheetContext): HTMLElement {
             event.year = v;
             ctx.save();
           }, { onCommit: () => ctx.commit(), placeholder: "Год", cls: "cs-event-year" }),
-          textArea(event.text, (v) => {
+          textInput(event.text, (v) => {
             event.text = v;
             ctx.save();
-          }, { onCommit: () => ctx.commit(), placeholder: "Событие" }),
+          }, { onCommit: () => ctx.commit(), placeholder: "Событие", cls: "cs-event-text" }),
           iconButton("✕", "Удалить событие", () => {
             story.events.splice(index, 1);
-            rebuild();
+            rebuild(host);
             ctx.commit();
           }),
         ),
       );
     });
-    if (story.events.length === 0) list.append(emptyRow("Событий пока нет"));
+    for (let i = story.events.length; i < EVENT_ROWS; i += 1) {
+      host.append(el("div", { cls: "cs-event-row cs-event-row--empty" }, el("span"), el("span")));
+    }
   };
-  rebuild();
 
-  return section(
-    "Важные жизненные события",
-    "cs-section-events",
-    list,
-    el("div", { cls: "cs-section-actions" }, button("+ событие", () => {
+  const list = el("div", { cls: "cs-events" });
+  rebuild(list);
+
+  return el(
+    "div",
+    { cls: "cs-block" },
+    bar("Важные жизненные события", [barTool("+", "Добавить событие", () => {
       story.events.push({ year: "", text: "" });
-      rebuild();
       ctx.commit();
-    })),
+    })]),
+    list,
   );
 }
 
+/* ---------- Особенности ---------- */
+
 function renderFeatures(ctx: SheetContext): HTMLElement {
-  const columns = ctx.plugin.settings.featuresColumns;
+  const columns = Math.max(2, ctx.plugin.settings.featuresColumns);
   const grid = el("div", {
     cls: "cs-features",
     style: { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` },
   });
 
-  ctx.character.features.forEach((feature, index) => {
-    const cell = el(
-      "div",
-      { cls: "cs-feature-cell" },
-      el("div", { cls: "cs-feature-name", text: feature.name || "Без названия" }),
-      el("div", { cls: "cs-feature-desc", text: feature.description }),
-      renderBonusList(feature.bonuses),
-    );
-    cell.addEventListener("click", () => ctx.openFeature(feature, index));
-    grid.append(cell);
-  });
+  const cells: HTMLElement[] = [];
+  for (const feature of ctx.character.features) cells.push(renderFeatureCell(ctx, feature));
+  while (cells.length < columns * FEATURE_ROWS) {
+    const add = el("div", { cls: "cs-feature-cell cs-feature-cell--add" });
+    add.addEventListener("click", () => addFeature(ctx, add));
+    cells.push(add);
+  }
+  grid.append(...cells);
 
-  const addCell = el("div", { cls: "cs-feature-cell cs-feature-cell--add", text: "+ особенность" });
-  addCell.addEventListener("click", () => {
-    const index = ctx.character.features.length;
-    ctx.character.features.push({ id: makeId("feature"), name: "", description: "", bonuses: [] });
-    const feature = ctx.character.features[index];
+  return el(
+    "div",
+    { cls: "cs-block cs-block--features" },
+    bar("Дополнительно (достоинства, недостатки, особенности)", [
+      barTool("+", "Добавить особенность", () => addFeature(ctx, null)),
+    ]),
+    panel(grid),
+  );
+}
+
+function renderFeatureCell(ctx: SheetContext, feature: FeatureEntry): HTMLElement {
+  const name = el("div", { cls: "cs-feature-name", text: feature.name || "Без названия" });
+  const cell = el("div", { cls: "cs-feature-cell" }, name, renderBonusList(feature.bonuses));
+  if (feature.description) hint(cell, feature.description);
+  cell.addEventListener("click", () => {
     new FeatureModal(ctx.app, ctx.config, skillOptions(ctx.character), feature, (updated) => {
-      ctx.character.features[index] = updated;
+      const index = ctx.character.features.findIndex((entry) => entry.id === feature.id);
+      if (index >= 0) ctx.character.features[index] = updated;
       ctx.commit();
     }).open();
   });
-  grid.append(addCell);
+  return cell;
+}
 
-  return section("Дополнительно (достоинства, недостатки, особенности)", "cs-section-features", grid);
+function addFeature(ctx: SheetContext, anchor: HTMLElement | null): void {
+  const feature: FeatureEntry = { id: makeId("feature"), name: "", description: "", bonuses: [] };
+  new FeatureModal(ctx.app, ctx.config, skillOptions(ctx.character), feature, (updated) => {
+    const existing = ctx.character.features.findIndex((entry) => entry.id === updated.id);
+    if (existing >= 0) ctx.character.features[existing] = updated;
+    else ctx.character.features.push(updated);
+    ctx.commit();
+  }).open();
+  anchor?.blur();
 }
 
 function renderBonusList(bonuses: { label: string; value: number; kind: string }[]): HTMLElement {

@@ -3,7 +3,8 @@ import type CharsheetPlugin from "../main.ts";
 import type { Character, EquipmentItem, FeatureEntry } from "../model/types.ts";
 import { computeStats } from "../calc/stats.ts";
 import { computeWounds } from "../calc/wounds.ts";
-import { el, button, selectField } from "../ui/dom.ts";
+import { el, button, iconButton, selectField } from "../ui/dom.ts";
+import { PAGE_HEIGHT, PAGE_WIDTH } from "../ui/sheet.ts";
 import { ArmorModal, ConfirmModal, FateModal, FeatureModal, PromptModal, WeaponModal } from "../ui/modals.ts";
 import { renderSheet1 } from "./sheet1.ts";
 import { renderSheet2 } from "./sheet2.ts";
@@ -23,6 +24,9 @@ const TABS = [
 export class SheetView extends ItemView {
   private activeTab = 1;
   private activeCharacterId: string | null = null;
+  /** множитель к масштабу «по ширине»: 1 — страница целиком по ширине окна */
+  private zoom = 1;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -48,6 +52,8 @@ export class SheetView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.contentEl.empty();
   }
 
@@ -87,21 +93,42 @@ export class SheetView extends ItemView {
     root.append(this.renderTabs());
 
     const context = this.buildContext(character);
-    const body = el("div", { cls: "cs-body" });
-    switch (this.activeTab) {
-      case 2:
-        body.append(renderSheet2(context));
-        break;
-      case 3:
-        body.append(renderSheet3(context));
-        break;
-      case 4:
-        body.append(renderSheet4(context));
-        break;
-      default:
-        body.append(renderSheet1(context));
-    }
-    root.append(body);
+    const sheet = this.activeTab === 2
+      ? renderSheet2(context)
+      : this.activeTab === 3
+        ? renderSheet3(context)
+        : this.activeTab === 4
+          ? renderSheet4(context)
+          : renderSheet1(context);
+
+    root.append(this.renderStage(sheet));
+  }
+
+  /** Лист A4 целиком, масштабированный под ширину окна (как страница PDF). */
+  private renderStage(sheet: HTMLElement): HTMLElement {
+    this.resizeObserver?.disconnect();
+
+    const scroll = el("div", { cls: "cs-scroll" });
+    const stage = el("div", { cls: "cs-stage" });
+    const scaler = el("div", { cls: "cs-scaler" });
+    scaler.append(sheet);
+    stage.append(scaler);
+    scroll.append(stage);
+
+    const apply = () => {
+      const available = Math.max(240, scroll.clientWidth - 24);
+      const fit = Math.min(1, available / PAGE_WIDTH);
+      const scale = fit * this.zoom;
+      const height = Math.max(PAGE_HEIGHT, scaler.scrollHeight);
+      scaler.style.transform = `scale(${scale})`;
+      stage.style.width = `${PAGE_WIDTH * scale}px`;
+      stage.style.height = `${height * scale}px`;
+    };
+
+    this.resizeObserver = new ResizeObserver(apply);
+    this.resizeObserver.observe(scroll);
+    window.requestAnimationFrame(apply);
+    return scroll;
   }
 
   private renderToolbar(characters: Character[], character: Character | null): HTMLElement {
@@ -121,6 +148,22 @@ export class SheetView extends ItemView {
     }
 
     bar.append(
+      el(
+        "div",
+        { cls: "cs-zoom" },
+        iconButton("−", "Уменьшить лист", () => {
+          this.zoom = Math.max(0.5, Math.round((this.zoom - 0.1) * 10) / 10);
+          this.render();
+        }),
+        iconButton("+", "Увеличить лист", () => {
+          this.zoom = Math.min(2, Math.round((this.zoom + 0.1) * 10) / 10);
+          this.render();
+        }),
+        button("по ширине", () => {
+          this.zoom = 1;
+          this.render();
+        }, "cs-btn-small"),
+      ),
       button("+ персонаж", () => this.createCharacter()),
       button("Удалить", () => {
         if (!character) return;
