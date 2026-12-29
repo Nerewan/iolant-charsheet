@@ -9,6 +9,19 @@
 
 ## Установка
 
+### Из релиза (готовые файлы)
+
+Сборки лежат на GitHub: <https://github.com/Nerewan/iolant-charsheet/releases>. В релизе есть
+`main.js`, `manifest.json`, `styles.css`, `versions.json` по отдельности и полный архив
+`iolanta-charsheet-<версия>.zip` (`config/` и `assets/fonts/` внутри).
+
+1. Распаковать архив в `<хранилище>/.obsidian/plugins/iolanta-charsheet/` — имя папки обязано
+   совпадать с `id` в `manifest.json`, иначе Obsidian плагин не загрузит.
+2. «Настройки → Сторонние плагины» → включить «Хроники Иоланта — лист персонажа».
+
+Без `assets/fonts` лист уедет на системные шрифты; без `config/` плагин возьмёт таблицы,
+вшитые в `main.js`, — тогда их нельзя будет править в папке плагина.
+
 ### Быстрый способ (по умолчанию)
 
 Скрипт `deploy.sh` лежит рядом с этим README:
