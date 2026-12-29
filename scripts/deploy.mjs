@@ -106,8 +106,10 @@ if (fs.existsSync(configSrc)) {
 
 /* ---------- встроенные ресурсы ---------- */
 
-// Шрифты из `assets/` подключаются из styles.css относительными путями,
-// поэтому их нужно выложить рядом с main.js.
+// Шрифты бланка вшиты в styles.css как data-URI (`node scripts/inline-fonts.mjs`):
+// так плагин работает и там, где папки assets нет (установка через BRAT кладёт только
+// main.js, styles.css и manifest.json). Здесь assets/ копируется как источник woff2
+// и для лицензии OFL.
 const assetsSrc = path.join(pluginRoot, "assets");
 const assetsDst = path.join(targetDir, "assets");
 const copiedAssets = [];

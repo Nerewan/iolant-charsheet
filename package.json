@@ -1,6 +1,6 @@
 {
   "name": "charsheet-dev",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Плагин листа персонажа «Хроники Иоланта» (папка разработки)",
   "type": "module",

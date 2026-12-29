@@ -9,6 +9,17 @@
 
 ## Установка
 
+### Через BRAT
+
+Плагин ставится как beta-плагин: «Настройки → Сторонние плагины» → BRAT → *Add Beta Plugin* →
+`Nerewan/iolant-charsheet`. BRAT скачивает файлы последнего релиза и кладёт их в
+`.obsidian/plugins/iolanta-charsheet/`, папку и `id` он берёт из `manifest.json`.
+
+BRAT переносит только `main.js`, `styles.css` и `manifest.json` (шрифты вшиты в `styles.css`,
+таблицы — в `main.js`, поэтому лист выглядит и считается так же). Папки `config/` при этом
+не будет: плагин возьмёт встроенные таблицы, и правки в них негде будет делать — если нужно
+править `config/*.json`, поставьте полный архив из релиза (ниже) поверх.
+
 ### Из релиза (готовые файлы)
 
 Сборки лежат на GitHub: <https://github.com/Nerewan/iolant-charsheet/releases>. В релизе есть
@@ -18,9 +29,6 @@
 1. Распаковать архив в `<хранилище>/.obsidian/plugins/iolanta-charsheet/` — имя папки обязано
    совпадать с `id` в `manifest.json`, иначе Obsidian плагин не загрузит.
 2. «Настройки → Сторонние плагины» → включить «Хроники Иоланта — лист персонажа».
-
-Без `assets/fonts` лист уедет на системные шрифты; без `config/` плагин возьмёт таблицы,
-вшитые в `main.js`, — тогда их нельзя будет править в папке плагина.
 
 ### Быстрый способ (по умолчанию)
 
@@ -48,7 +56,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 1. `tsc --noEmit` — проверка типов;
 2. `esbuild` в production → `main.js`;
 3. копирует `main.js`, `styles.css`, `versions.json`, `manifest.json`, `config/*.json`
-   и `assets/` (вшитые шрифты) в `<хранилище>/.obsidian/plugins/iolanta-charsheet/`.
+   и `assets/` (исходные woff2 и лицензия OFL) в `<хранилище>/.obsidian/plugins/iolanta-charsheet/`.
 
 Особенности выкладки:
 
@@ -84,15 +92,16 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 ```
 <плагин>/
   manifest.json  main.js  styles.css
-  assets/fonts/              ← шрифты бланка (OFL), подключаются из styles.css
+  assets/fonts/              ← исходные woff2 и лицензия OFL (в styles.css вшиты data-URI)
   config/                    ← таблицы по умолчанию (правятся без пересборки)
   data/characters/<id>/character.json   ← данные персонажа
   data.json                  ← настройки плагина (Obsidian)
 ```
 
-- **Шрифт листа** — Cormorant Unicase (`Iolanta Unicase` для заголовков и текста) лежит
-  в `assets/fonts` в формате woff2, лицензия OFL (`OFL.txt` рядом). Удалять его нельзя:
-  без него вёрстка листов уедет на системные шрифты.
+- **Шрифт листа** — Cormorant Unicase (`Iolanta Unicase` для заголовков и текста) вшит в
+  `styles.css` как data-URI: так плагин остаётся рабочим при установке тремя файлами (BRAT).
+  Исходные woff2 и лицензия OFL (`OFL.txt`) лежат в `assets/fonts`; после замены шрифта
+  их вшивают заново: `node scripts/inline-fonts.mjs`.
 - **Конфиги по умолчанию** читаются из `config/*.json`. Если файл отсутствует или повреждён,
   берётся встроенная в `main.js` копия (тот же JSON на момент сборки), в консоль пишется предупреждение.
 - **Переопределения персонажа** живут внутри его `character.json` — правка конфига по умолчанию
@@ -140,6 +149,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 | `tests/calc.test.ts` | тесты расчётов на `node:test` |
 | `tests/docs.test.ts` | тесты документации: ссылки на конфиги, запрет копий таблиц, размер `AGENTS.md` |
 | `scripts/deploy.mjs` | выкладка собранного плагина в боевую папку |
+| `scripts/inline-fonts.mjs` | вшивает woff2 из `assets/fonts` в `styles.css` (data-URI) |
 | `deploy.sh` | выкладка одной командой рядом с README (обёртка над `npm run deploy`) |
 | `docs/blank/` | растровые копии всех 4 страниц бланка `Charsheet_6_v16.pdf` (эталон вёрстки) |
 | `docs/rules/` | правила и смыслы по листам (`sheet-1.md` … `sheet-4.md`), без дублей таблиц |
