@@ -4,10 +4,10 @@
  *   npm run deploy        # build + эта выкладка
  *   node scripts/deploy.mjs   # только выкладка (нужен готовый main.js)
  *
- * Куда: <хранилище>/.obsidian/plugins/iolanta-charsheet
+ * Куда: <хранилище>/.obsidian/plugins/iolant-charsheet
  * Переопределить папку: CHARSHEET_DEPLOY_DIR=/путь/к/папке/плагина npm run deploy
  *
- * Копирование разрешено только внутри папки разработки (AGENTS.md, «Границы»),
+ * Копирование разрешено только внутри хранилища (AGENTS.md, «Границы»),
  * т.е. цель обязана находиться внутри хранилища — иначе скрипт падает.
  */
 import fs from "node:fs";
@@ -15,15 +15,15 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-/** id плагина в боевой папке (у папки разработки свой id: charsheet-dev). */
-const RELEASE_ID = "iolanta-charsheet";
+/** id плагина и имя его папки в хранилище (`<хранилище>/.obsidian/plugins/<id>`). */
+const RELEASE_ID = "iolant-charsheet";
 /** Файлы, без которых Obsidian плагин не загрузит. */
 const REQUIRED_FILES = ["main.js", "styles.css", "versions.json"];
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+// Корень репозитория он же корень хранилища: исходники плагина лежат в корне.
 const pluginRoot = path.resolve(scriptDir, "..");
-// <хранилище>/.obsidian/plugins/charsheet-dev → <хранилище>
-const vaultRoot = path.resolve(pluginRoot, "../../..");
+const vaultRoot = pluginRoot;
 
 const targetDir = process.env.CHARSHEET_DEPLOY_DIR
   ? path.resolve(process.env.CHARSHEET_DEPLOY_DIR)
@@ -72,10 +72,10 @@ for (const file of REQUIRED_FILES) {
   copied.push(file);
 }
 
-// Манифест: тот же, что в разработке, но с боевым id (папка = id, иначе Obsidian ругается
-// на несовпадение и второй плагин конфликтует с папкой разработки по id).
+// Манифест копируется с id, равным имени папки: Obsidian отказывается грузить плагин,
+// если id и имя папки не совпадают.
 const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, "manifest.json"), "utf8"));
-manifest.id = RELEASE_ID;
+if (manifest.id !== RELEASE_ID) manifest.id = RELEASE_ID;
 fs.writeFileSync(
   path.join(targetDir, "manifest.json"),
   `${JSON.stringify(manifest, null, 2)}\n`,

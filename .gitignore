@@ -1,18 +1,12 @@
 # Сборка и зависимости
 node_modules/
-.obsidian/plugins/charsheet-dev/main.js
+main.js
 
-# Данные персонажей — личные, в репозиторий не попадают
-.obsidian/plugins/*/data/
+# Артефакты выпуска (архив релиза собирает scripts/release.mjs)
+.release/
 
 # Установленная копия плагина: собирается `npm run deploy`
-.obsidian/plugins/iolanta-charsheet/
-
-# Состояние рабочего пространства Obsidian (меняется при каждом открытии)
-.obsidian/workspace.json
-.obsidian/workspace-mobile.json
-.obsidian/cache/
-.trash/
+.obsidian/
 
 # Мусор ОС
 .DS_Store

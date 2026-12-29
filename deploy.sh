@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Выкладка плагина «Хроники Иоланта» в боевую папку iolanta-charsheet одной командой.
+# Выкладка плагина «Хроники Иоланта» в боевую папку iolant-charsheet одной командой.
 #
-#   ./deploy.sh                        # typecheck + сборка + выкладка в <хранилище>/.obsidian/plugins/iolanta-charsheet
+#   ./deploy.sh                        # typecheck + сборка + выкладка в <хранилище>/.obsidian/plugins/iolant-charsheet
 #   ./deploy.sh /путь/к/папке          # та же выкладка, но в указанную папку (внутри хранилища)
 #   ./deploy.sh --help                 # эта справка
 #
@@ -15,9 +15,9 @@ cd "$script_dir"
 
 usage() {
   cat <<'EOF'
-Выкладка плагина в папку iolanta-charsheet.
+Выкладка плагина в папку iolant-charsheet.
 
-  ./deploy.sh                собрать и выложить в <хранилище>/.obsidian/plugins/iolanta-charsheet
+  ./deploy.sh                собрать и выложить в <хранилище>/.obsidian/plugins/iolant-charsheet
   ./deploy.sh /путь/к/папке  выложить в указанную папку (обязана быть внутри хранилища)
   ./deploy.sh --help         эта справка
 

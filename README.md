@@ -3,9 +3,8 @@
 Плагин для Obsidian: отдельная вкладка с четырьмя листами персонажа (`Charsheet_6_v16.pdf`).
 Броски кубиков плагин **не** делает — он показывает поля, предварительные суммы и подсказки с расчётом.
 
-> Это папка **разработки**: `.obsidian/plugins/charsheet-dev/`.
-> Боевая папка — `.obsidian/plugins/iolanta-charsheet/`, туда плагин выкладывается скриптом
-> `./deploy.sh` (см. «Установка»).
+> В репозитории лежат исходники плагина: корень репозитория совпадает с корнем хранилища.
+> Боевая копия ставится в `.obsidian/plugins/iolant-charsheet/` и в git не попадает.
 
 ## Установка
 
@@ -13,7 +12,7 @@
 
 Плагин ставится как beta-плагин: «Настройки → Сторонние плагины» → BRAT → *Add Beta Plugin* →
 `Nerewan/iolant-charsheet`. BRAT скачивает файлы последнего релиза и кладёт их в
-`.obsidian/plugins/iolanta-charsheet/`, папку и `id` он берёт из `manifest.json`.
+`.obsidian/plugins/iolant-charsheet/`, папку и `id` он берёт из `manifest.json`.
 
 BRAT переносит только `main.js`, `styles.css` и `manifest.json` (шрифты вшиты в `styles.css`,
 таблицы — в `main.js`, поэтому лист выглядит и считается так же). Папки `config/` при этом
@@ -24,18 +23,18 @@ BRAT переносит только `main.js`, `styles.css` и `manifest.json` 
 
 Сборки лежат на GitHub: <https://github.com/Nerewan/iolant-charsheet/releases>. В релизе есть
 `main.js`, `manifest.json`, `styles.css`, `versions.json` по отдельности и полный архив
-`iolanta-charsheet-<версия>.zip` (`config/` и `assets/fonts/` внутри).
+`iolant-charsheet-<версия>.zip` (`config/` и `assets/fonts/` внутри).
 
-1. Распаковать архив в `<хранилище>/.obsidian/plugins/iolanta-charsheet/` — имя папки обязано
+1. Распаковать архив в `<хранилище>/.obsidian/plugins/iolant-charsheet/` — имя папки обязано
    совпадать с `id` в `manifest.json`, иначе Obsidian плагин не загрузит.
 2. «Настройки → Сторонние плагины» → включить «Хроники Иоланта — лист персонажа».
 
-### Быстрый способ (по умолчанию)
+### Для разработки (в этом хранилище)
 
 Скрипт `deploy.sh` лежит рядом с этим README:
 
 ```bash
-./deploy.sh       # typecheck + сборка + выкладка в iolanta-charsheet
+./deploy.sh       # typecheck + сборка + выкладка в iolant-charsheet
 ```
 
 При первом запуске он сам поставит зависимости (`npm install`), затем проверит типы, соберёт
@@ -56,12 +55,12 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 1. `tsc --noEmit` — проверка типов;
 2. `esbuild` в production → `main.js`;
 3. копирует `main.js`, `styles.css`, `versions.json`, `manifest.json`, `config/*.json`
-   и `assets/` (исходные woff2 и лицензия OFL) в `<хранилище>/.obsidian/plugins/iolanta-charsheet/`.
+   и `assets/` (исходные woff2 и лицензия OFL) в `<хранилище>/.obsidian/plugins/iolant-charsheet/`.
 
 Особенности выкладки:
 
-- в боевой папке манифест получает `id: "iolanta-charsheet"` (у папки разработки свой
-  `charsheet-dev`), иначе два плагина конфликтовали бы по id — имя папки обязано совпадать с id;
+- `id` в боевой папке — `iolant-charsheet`, как и имя папки: Obsidian не грузит плагин,
+  если они не совпадают;
 - конфиги копируются только если их там ещё нет: правки в боевой папке не затираются;
   свежие значения по умолчанию из `config/` можно разложить вручную или удалить ненужный файл;
 - `data/` (персонажи) не копируется — данные в боевой папке живут отдельно;
@@ -70,9 +69,6 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 
 После выкладки: «Настройки → Сторонние плагины» → включить «Хроники Иоланта — лист персонажа»,
 затем команда «Открыть лист персонажа» или иконка на левой панели.
-
-Полностью вручную (если скрипт недоступен): собрать `npm run build` и скопировать те же файлы
-в папку плагина, поменяв в `manifest.json` поле `id` на имя этой папки.
 
 Минимальная версия приложения — 1.15.1, плагин работает на ПК и на мобильном Obsidian.
 
@@ -84,8 +80,31 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 | `npm run typecheck` | проверка типов (`tsc --noEmit`) |
 | `npm test` | тесты расчётов и документации (`node --test`) |
 | `npm run build` | typecheck + сборка `main.js` (esbuild, production) |
-| `npm run deploy` | `build` + выкладка в `.obsidian/plugins/iolanta-charsheet/` |
+| `npm run deploy` | `build` + выкладка в `.obsidian/plugins/iolant-charsheet/` |
 | `npm run dev` | сборка в режиме watch |
+| `npm run release -- <версия>` | выпуск релиза: версия, проверки, архив, тег, push, ассеты на GitHub |
+
+## Выпуск релиза
+
+```bash
+npm run release -- 0.2.0          # конкретная версия
+npm run release -- patch          # или minor / major — от текущей
+npm run release -- 0.2.0 --dry-run   # проверки и сборка без коммита и публикации
+```
+
+Скрипт `scripts/release.mjs` требует чистого рабочего дерева и делает по порядку:
+
+1. поднимает версию в `manifest.json`, `package.json`, `package-lock.json`, `versions.json`;
+2. `npm run typecheck`, `npm test`, `npm run build`;
+3. собирает `.release/iolant-charsheet-<версия>.zip` (манифест, сборка, стили, версии,
+   `config/`, `assets/`);
+4. коммитит «release <версия>», ставит аннотированный тег `<версия>` и пушит ветку и тег;
+5. создаёт релиз на GitHub и загружает `manifest.json`, `main.js`, `styles.css`,
+   `versions.json` и архив.
+
+Тег обязан совпадать с `version` в манифесте — по этому правилу BRAT понимает, что релиз новее.
+Токен GitHub скрипт берёт из `git credential fill`, в файлы он не попадает. Повторить выпуск
+с той же версией нельзя: тег уже занят, нужна следующая.
 
 ## Где лежат данные
 
@@ -141,7 +160,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
   и на блоке «Судьба», обычный тап по ячейке особенности.
 - Широкие таблицы (оружие, заклинания) прокручиваются по горизонтали, остальные блоки — в одну колонку.
 
-## Прочие папки
+## Устройство репозитория
 
 | Путь | Что там |
 |---|---|
@@ -149,6 +168,7 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 | `tests/calc.test.ts` | тесты расчётов на `node:test` |
 | `tests/docs.test.ts` | тесты документации: ссылки на конфиги, запрет копий таблиц, размер `AGENTS.md` |
 | `scripts/deploy.mjs` | выкладка собранного плагина в боевую папку |
+| `scripts/release.mjs` | выпуск релиза: версия, тесты, архив, тег, ассеты на GitHub |
 | `scripts/inline-fonts.mjs` | вшивает woff2 из `assets/fonts` в `styles.css` (data-URI) |
 | `deploy.sh` | выкладка одной командой рядом с README (обёртка над `npm run deploy`) |
 | `docs/blank/` | растровые копии всех 4 страниц бланка `Charsheet_6_v16.pdf` (эталон вёрстки) |
@@ -160,5 +180,5 @@ npm run deploy    # typecheck + сборка + выкладка в боевую 
 
 - Броски кубиков (`1d10`, `1d100`, `1d10000`) — за игровым столом.
 - Автоматическая трата очков прокачки навыков.
-- Копирование файлов за пределы папки разработки — только вручную разработчиком
+- Копирование файлов за пределы хранилища — только вручную разработчиком
   (`npm run deploy` и `./deploy.sh` пишут строго внутрь хранилища).

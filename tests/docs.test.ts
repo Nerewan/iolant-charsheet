@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const pluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const configDir = path.join(pluginDir, "config");
 const rulesDir = path.join(pluginDir, "docs", "rules");
-const agentsPath = path.resolve(pluginDir, "..", "..", "..", "AGENTS.md");
+const agentsPath = path.join(pluginDir, "AGENTS.md");
 const readmePath = path.join(pluginDir, "README.md");
 
 const read = (file: string): string => readFileSync(file, "utf8");
