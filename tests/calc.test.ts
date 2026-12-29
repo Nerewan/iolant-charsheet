@@ -9,7 +9,12 @@ import { computeSkillCheck, computeWeaponCheck, weaponHint } from "../src/calc/s
 import { computeStats } from "../src/calc/stats.ts";
 import { stressPenalty } from "../src/calc/stress.ts";
 import { computeWounds, woundClickCrossed, woundDragCrossed } from "../src/calc/wounds.ts";
-import { defaultCharacter, defaultEquipmentItem } from "../src/model/character.ts";
+import {
+  defaultCharacter,
+  defaultEquipmentItem,
+  migrateCharacter,
+  skillDisplayName,
+} from "../src/model/character.ts";
 import { BUNDLED_CONFIG } from "../src/config/index.ts";
 import type { Character, ConfigBundle } from "../src/model/types.ts";
 
@@ -235,6 +240,38 @@ test("фехтование в формулах — половина с окру�
   assert.equal(check.preSum, 6 + 3);
 });
 
+test("боевое искусство в формулах — половина с округлением вниз", () => {
+  const char = makeCharacter((c) => {
+    c.stats["stat.reflexes"] = 6;
+    c.skills.find((s) => s.id === "skill.arts.1")!.value = 9;
+  });
+  const arts = char.skills.find((s) => s.id === "skill.arts.1")!;
+  const stats = computeStats(char, config);
+  const check = computeSkillCheck(char, arts, { config, stats, stress: 0, oglsh: 0 });
+  assert.equal(check.formulaValue, 4);
+  assert.equal(check.preSum, 6 + 4);
+});
+
+test("миграция: сложность и «половина в формуле» подтягиваются из конфига", () => {
+  const char = makeCharacter((c) => {
+    // Старое сохранение: сложность по умолчанию, у боевого искусства нет половины.
+    const meditation = c.skills.find((s) => s.id === "skill.meditation")!;
+    meditation.difficulty = 1;
+    const arts = c.skills.find((s) => s.id === "skill.arts.1")!;
+    delete arts.halfInFormula;
+  });
+  migrateCharacter(char, config);
+
+  const meditationDef = config.skills.skills.find((s) => s.id === "skill.meditation")!;
+  const meditation = char.skills.find((s) => s.id === "skill.meditation")!;
+  assert.equal(meditation.difficulty, meditationDef.difficulty);
+
+  const arts = char.skills.find((s) => s.id === "skill.arts.1")!;
+  assert.equal(arts.halfInFormula, true);
+  // Остальные навыки половину не получают.
+  assert.equal(char.skills.find((s) => s.id === "skill.blades")!.halfInFormula, undefined);
+});
+
 test("оружие: бонус к броску = рефлексы + клинки + ½ фехтования + точность", () => {
   const char = makeCharacter((c) => {
     c.stats["stat.reflexes"] = 6;
@@ -377,4 +414,106 @@ test("ранения: состояние остаётся ведущим отр�
     assert.equal(state.crossed, crossed, "дырок в зачёркивании нет");
     assert.equal(char.wounds.filter(Boolean).length, crossed);
   }
+});
+
+test("навык-слот: старое название переносится в customName, тип восстанавливается", () => {
+  const char = makeCharacter((c) => {
+    const aspect = c.skills.find((skill) => skill.id === "skill.aspect.1");
+    const expert = c.skills.find((skill) => skill.id === "skill.expert.1");
+    assert.ok(aspect && expert);
+    aspect.name = "Аспект Огня";
+    delete aspect.customName;
+    expert.name = "Взлом замков";
+    delete expert.customName;
+  });
+
+  migrateCharacter(char, config);
+
+  const aspect = char.skills.find((skill) => skill.id === "skill.aspect.1");
+  const expert = char.skills.find((skill) => skill.id === "skill.expert.1");
+  assert.ok(aspect && expert);
+  assert.equal(aspect.name, "Аспект");
+  assert.equal(aspect.customName, "Огня");
+  assert.equal(expert.name, "Эксперт");
+  assert.equal(expert.customName, "Взлом замков");
+  assert.equal(skillDisplayName(aspect), "Аспект: Огня");
+});
+
+test("навык-слот: пустое название игрока не добавляется к типу", () => {
+  const char = makeCharacter((c) => {
+    const fencing = c.skills.find((skill) => skill.id === "skill.fencing.1");
+    assert.ok(fencing);
+    fencing.customName = "  ";
+  });
+
+  migrateCharacter(char, config);
+
+  const fencing = char.skills.find((skill) => skill.id === "skill.fencing.1");
+  assert.ok(fencing);
+  assert.equal(fencing.name, "Фехтование");
+  assert.equal(skillDisplayName(fencing), "Фехтование");
+});
+
+test("новый персонаж: все характеристики = 4", () => {
+  const char = defaultCharacter("test", "Тест", config as ConfigBundle);
+  for (const stat of config.stats.stats) assert.equal(char.stats[stat.id], 4, stat.id);
+});
+
+test("особые навыки: характеристика по порядку бланка", () => {
+  const expected = [
+    "stat.reflexes",
+    "stat.charisma",
+    "stat.intellect",
+    "stat.intellect",
+    "stat.charisma",
+    "stat.mystic",
+    "stat.charisma",
+    "stat.craft",
+    "stat.constitution",
+    "stat.will",
+    "stat.reflexes",
+  ];
+  const special = config.skills.skills.filter((def) => def.groupId === "group.special");
+  assert.equal(special.length, expected.length);
+  special.forEach((def, index) => assert.equal(def.statId, expected[index], def.name));
+});
+
+test("характеристика навыка: выбор игрока переопределяет конфиг", () => {
+  const char = makeCharacter();
+  const skill = char.skills.find((entry) => entry.id === "skill.blades");
+  assert.ok(skill);
+  const ctx = {
+    config,
+    stats: computeStats(char, config),
+    stress: 0,
+    oglsh: 0,
+  };
+  assert.equal(computeSkillCheck(char, skill, ctx).statName, "Рефлексы");
+
+  skill.statIdOverride = "stat.will";
+  assert.equal(computeSkillCheck(char, skill, ctx).statName, "Сила воли");
+  // Конфиг общий для всех персонажей — он не меняется.
+  const def = config.skills.skills.find((entry) => entry.id === "skill.blades");
+  assert.equal(def?.statId, undefined);
+
+  // Миграция сохраняет выбор игрока.
+  migrateCharacter(char, config);
+  assert.equal(skill.statIdOverride, "stat.will");
+  assert.equal(computeSkillCheck(char, skill, ctx).statName, "Сила воли");
+
+  skill.statIdOverride = null;
+  assert.equal(computeSkillCheck(char, skill, ctx).statName, "—");
+});
+
+test("удача: осталось не больше, чем было, в старых сохранениях", () => {
+  const char = makeCharacter((c) => {
+    c.resources.luck = { max: 3, left: 7 };
+  });
+  migrateCharacter(char, config);
+  assert.equal(char.resources.luck.left, 3);
+
+  char.resources.luck = { max: -2, left: 1 };
+  migrateCharacter(char, config);
+  assert.equal(char.resources.luck.max, 0);
+  assert.equal(char.resources.luck.left, 0);
 });

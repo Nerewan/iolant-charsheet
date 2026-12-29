@@ -8,6 +8,7 @@ import type {
 import type { StatTotal } from "./stats.ts";
 import { statTotal } from "./stats.ts";
 import { stressPenalty } from "./stress.ts";
+import { skillDisplayName, skillStatId } from "../model/character.ts";
 
 export interface ModPart {
   label: string;
@@ -48,7 +49,8 @@ export function skillById(char: Character, id: string | null | undefined): Chara
 export function stressApplies(config: ConfigBundle, skill: CharacterSkill, groupFlag: boolean): boolean {
   const statIds = config.progression.stressStatIds;
   if (!Array.isArray(statIds) || statIds.length === 0) return groupFlag;
-  return Boolean(skill.statId && statIds.includes(skill.statId));
+  const statId = skillStatId(skill);
+  return Boolean(statId && statIds.includes(statId));
 }
 
 function featureSkillBonuses(char: Character, skillId: string): ModPart[] {
@@ -66,8 +68,9 @@ function featureSkillBonuses(char: Character, skillId: string): ModPart[] {
 /** Проверка навыка: `{Характеристика} + {Навык} [+ модификаторы] + 1d10`. */
 export function computeSkillCheck(char: Character, skill: CharacterSkill, ctx: CalcContext): SkillCheck {
   const group = ctx.config.skills.groups.find((g) => g.id === skill.groupId);
-  const statName = skill.statId ? (ctx.stats[skill.statId]?.name ?? "—") : "—";
-  const statValue = statTotal(ctx.stats, skill.statId);
+  const statId = skillStatId(skill);
+  const statName = statId ? (ctx.stats[statId]?.name ?? "—") : "—";
+  const statValue = statTotal(ctx.stats, statId);
   const half = Boolean(skill.halfInFormula);
   const formulaValue = half ? Math.floor(skill.value / 2) : skill.value;
   const valuePenalty = skill.value < 1 ? ctx.config.progression.belowOnePenalty : 0;
@@ -110,7 +113,7 @@ export function skillValidation(char: Character, skill: CharacterSkill): string 
   const parent = skillById(char, skill.parentId);
   if (!parent) return null;
   if (skill.value > parent.value) {
-    return `«${skill.name}» (${skill.value}) не может быть больше «${parent.name}» (${parent.value})`;
+    return `«${skillDisplayName(skill)}» (${skill.value}) не может быть больше «${skillDisplayName(parent)}» (${parent.value})`;
   }
   return null;
 }
@@ -130,12 +133,12 @@ function weaponType(config: ConfigBundle, id: string): WeaponTypeDef | undefined
 function maxFencingValue(char: Character, config: ConfigBundle, overrideId?: string | null): { value: number; name: string } {
   if (overrideId) {
     const skill = skillById(char, overrideId);
-    if (skill) return { value: skill.value, name: skill.name };
+    if (skill) return { value: skill.value, name: skillDisplayName(skill) };
   }
   let best = { value: 0, name: "Фехтование" };
   for (const id of config.weaponTypes.fencingSkillIds ?? []) {
     const skill = skillById(char, id);
-    if (skill && skill.value > best.value) best = { value: skill.value, name: skill.name };
+    if (skill && skill.value > best.value) best = { value: skill.value, name: skillDisplayName(skill) };
   }
   return best;
 }
@@ -162,7 +165,7 @@ export function computeWeaponCheck(
   if (statId) {
     parts.push({ label: ctx.stats[statId]?.name ?? "Характеристика", value: statValue });
   }
-  if (skill) parts.push({ label: skill.name, value: skill.value });
+  if (skill) parts.push({ label: skillDisplayName(skill), value: skill.value });
 
   const fencingSkill = maxFencingValue(char, ctx.config, override.fencingSkillId ?? null);
   const fencingHalf = Math.floor(fencingSkill.value / 2);
@@ -193,7 +196,7 @@ export function computeWeaponCheck(
     total,
     parts,
     typeName: type?.name ?? "—",
-    skillName: skill?.name ?? "—",
+    skillName: skill ? skillDisplayName(skill) : "—",
     fencingApplied: fencing,
   };
 }

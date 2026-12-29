@@ -71,6 +71,8 @@
   --cs-ink-soft: #4b4b45;
   --cs-line: rgba(29, 29, 27, 0.62);
   --cs-line-soft: rgba(29, 29, 27, 0.26);
+  /* Подчёркивание полей шапки и подвала — тот же серый, что у подписей. */
+  --cs-line-muted: rgba(75, 75, 69, 0.5);
   --cs-bar: #6a6b6a;
   --cs-bar-ink: #f7f6f2;
   --cs-title: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;
@@ -293,18 +295,22 @@
   gap: 0 14px;
 }
 
-.cs-brand-fields--plain .cs-line-field {
+/* «Плоское» поле: без линии и рамки, как запись от руки на бланке.
+   Общее для шапки листа 1 и подвала (Репутация, Уровень, Опыт, Сл. уровень). */
+.cs-line-field.cs-plain-field,
+.cs-legend-cell.cs-plain-field {
   border-bottom: 0;
   min-height: 16px;
   padding: 0;
 }
 
-.cs-brand-fields--plain .cs-line-input {
+/* Подпись поля отдельно, линия — под самим вводом. */
+input.cs-line-input.cs-plain-input,
+input.cs-num.cs-plain-input {
   height: 16px;
-}
-
-.cs-brand-fields--plain .cs-line-input {
+  box-sizing: border-box;
   border: 0;
+  border-bottom: 1px solid var(--cs-line-muted);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -312,10 +318,14 @@
   line-height: 1;
 }
 
-.cs-brand-fields--plain .cs-line-input:hover,
-.cs-brand-fields--plain .cs-line-input:focus,
-.cs-brand-fields--plain .cs-line-input:focus-visible {
+input.cs-line-input.cs-plain-input:hover,
+input.cs-line-input.cs-plain-input:focus,
+input.cs-line-input.cs-plain-input:focus-visible,
+input.cs-num.cs-plain-input:hover,
+input.cs-num.cs-plain-input:focus,
+input.cs-num.cs-plain-input:focus-visible {
   border: 0;
+  border-bottom: 1px solid var(--cs-line-muted);
   background: transparent;
   box-shadow: none;
   outline: none;
@@ -385,6 +395,20 @@
   background: var(--cs-bar);
   color: var(--cs-bar-ink);
   border-radius: 1px;
+}
+
+/* Плашка с заголовком у левого края (блок «Оружие»). */
+.cs-bar--left .cs-bar-title {
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+.cs-bar--left .cs-bar-tools {
+  margin-left: auto;
+}
+
+.cs-bar--button {
+  cursor: pointer;
 }
 
 .cs-bar-title {
@@ -637,6 +661,30 @@
   font-size: 9px;
 }
 
+/* Список выбора в мини-окне (характеристика навыка и т. п.). */
+.cs-pop-option {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--cs-ink);
+  font-size: 9px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.cs-pop-option:hover {
+  background: rgba(0, 0, 0, 0.07);
+}
+
+.cs-pop-option--active {
+  font-weight: 700;
+}
+
 /* ---------- Таблицы ---------- */
 
 .cs-table {
@@ -708,7 +756,6 @@
 
 .cs-table-empty > span {
   display: block;
-  min-height: 100%;
 }
 
 /* ---------- Лист 1: раскладка ---------- */
@@ -756,7 +803,7 @@
 .cs-stat-name {
   flex: 1 1 auto;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -790,29 +837,32 @@
   box-shadow: inset 0 0 0 1px var(--cs-line-soft);
 }
 
-.cs-stat-box input {
-  position: absolute;
-  left: 2px;
-  top: 1px;
-  width: 16px;
-  height: 12px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  font-size: 9.5px;
-  font-weight: 700;
-  padding: 0;
-  color: var(--cs-ink);
-}
-
+/* Диагональ делит квадрат на два треугольника: база — в верхнем левом,
+   итог — в нижнем правом. Подпись занимает прямоугольник от своего угла,
+   поэтому её центр близок к центру тяжести треугольника и не задевает линию;
+   двузначные значения (до 99) тоже помещаются. */
+.cs-stat-base,
 .cs-stat-total {
   position: absolute;
-  right: 2px;
-  bottom: 1px;
+  width: 56%;
+  height: 48%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1;
+}
+
+.cs-stat-base {
+  left: 0;
+  top: 0;
+}
+
+.cs-stat-total {
+  right: 0;
+  bottom: 0;
 }
 
 /* Квадраты ресурсов: подпись под квадратом, как в бланке */
@@ -835,6 +885,8 @@
   min-width: 0;
 }
 
+/* Подпись ресурса не сокращается: если не влезает в квадрат, выходит за его края
+   и остаётся по центру квадрата. */
 .cs-square-label {
   font-size: 7px;
   font-weight: 600;
@@ -842,10 +894,10 @@
   letter-spacing: 0.02em;
   color: var(--cs-ink-soft);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  width: max-content;
+  max-width: none;
   line-height: 1;
+  text-align: center;
 }
 
 .cs-square-note {
@@ -1124,7 +1176,7 @@
 .cs-wound-name {
   flex: 1 1 auto;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 400;
   overflow: hidden;
   color: var(--cs-ink-soft);
   line-height: 1.1;
@@ -1168,7 +1220,6 @@
 
 .cs-wound-stage--current .cs-wound-name {
   color: var(--cs-ink);
-  font-weight: 700;
 }
 
 .cs-wound-stage--current .cs-wound-bar {
@@ -1177,8 +1228,37 @@
 
 /* Оружие */
 
+/* Высота зафиксирована по шапке и пяти строкам бланка: лишнее уходит в прокрутку,
+   лист не удлиняется. Шапка остаётся на месте. */
+.cs-weapons {
+  display: flex;
+  flex-direction: column;
+  height: 283px;
+}
+
+.cs-weapons .cs-table-head {
+  flex: 0 0 auto;
+}
+
+.cs-weapons-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .cs-weapons .cs-table-row {
+  box-sizing: border-box;
   min-height: 53px;
+  flex: 0 0 auto;
+}
+
+/* Пустая строка делит оставшееся место, а при нехватке сжимается до тонкой линии. */
+.cs-weapons-rows .cs-table-row.cs-table-empty {
+  flex: 1 1 0;
+  min-height: 6px;
 }
 
 .cs-weapons .cs-table-head,
@@ -1207,23 +1287,39 @@
 .cs-weapon-damage {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.15;
   align-items: flex-start;
-  font-size: 8px;
+  font-size: 9.5px;
 }
 
+/* Урон переносится по пробелам и перед «+»/«−», колонка не расширяется. */
 .cs-damage-entry {
-  white-space: nowrap;
+  white-space: normal;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
 }
 
+/* Особенности одного оружия идут плотной лентой и переносятся по словам:
+   строка таблицы растёт, текст не обрезается. */
 .cs-weapon-special {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 5px;
-  font-size: 7.5px;
-  line-height: 1.15;
-  overflow: hidden;
+  flex-direction: column;
+  gap: 0;
+  font-size: 9px;
+  line-height: 1.12;
+  overflow: visible;
+  min-width: 0;
+  align-self: stretch;
+}
+
+/* Каждая особенность — отдельной строкой от левого края: общее правило
+   `.cs-table-row > *` центрирует элементы, здесь перебиваем его. */
+.cs-table-row > .cs-weapon-special {
+  align-items: flex-start;
+}
+
+.cs-weapon-special > span {
+  overflow-wrap: break-word;
 }
 
 /* Навыки */
@@ -1251,30 +1347,67 @@
 }
 
 .cs-skill-group {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 .cs-skill-group-title {
+  position: relative;
   font-family: var(--cs-title);
-  font-size: 11.5px;
-  line-height: 1.1;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
   padding: 0 1px;
-  border-bottom: 1px solid var(--cs-line-soft);
-  margin-bottom: 1px;
+  margin: 0 0 6px;
+}
+
+/* Линия под заголовком не входит в высоту: ось надписи остаётся на середине промежутка. */
+.cs-skill-group-title::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--cs-line-soft);
+}
+
+/* Заголовок стоит по центру промежутка: по 6 px сверху и снизу от надписи. */
+.cs-skill-group + .cs-skill-group > .cs-skill-group-title {
+  margin-top: 6px;
+}
+
+/* Экспертные строки отделены чертой: она заменяет заголовок и стоит там же — по центру промежутка. */
+.cs-skill-group.cs-skill-group--expert {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cs-line);
+}
+
+/* «Особые навыки» — на волосок крупнее прочих групп. */
+.cs-skill-group-title--special {
+  font-size: 14px;
 }
 
 .cs-skill-row {
   position: relative;
   display: flex;
   align-items: baseline;
-  gap: 2px;
-  height: 12px;
-  font-size: 8.5px;
-  line-height: 12px;
+  gap: 1px;
+  height: 13px;
+  font-size: 9.5px;
+  line-height: 13px;
+}
+
+/* Слот: название игрока переносится, поэтому строка растёт по содержимому. */
+.cs-skill-row--slot {
+  height: auto;
+  min-height: 13px;
+  align-items: flex-start;
 }
 
 .cs-skill-row.cs-invalid .cs-skill-name,
-.cs-skill-row.cs-invalid .cs-skill-custom-name {
+.cs-skill-row.cs-invalid .cs-skill-custom-name,
+.cs-skill-row.cs-invalid .cs-skill-value {
   color: var(--cs-negative);
   font-weight: 700;
 }
@@ -1285,7 +1418,7 @@
   align-items: flex-start;
   flex: 0 0 auto;
   width: 11px;
-  transform: translateY(1px);
+  transform: translateY(2px);
 }
 
 .cs-dot-col {
@@ -1295,55 +1428,122 @@
 }
 
 .cs-dot {
-  width: 2.5px;
-  height: 2.5px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: var(--cs-ink);
 }
 
+/* Название + точечный пунктир до скобок. */
+.cs-skill-lead {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  overflow: hidden;
+}
+
 .cs-skill-name {
   flex: 0 1 auto;
-  max-width: 72%;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-input.cs-skill-custom-name {
-  flex: 0 1 auto;
-  width: 72%;
-  border: 0;
-  border-bottom: 1px dotted var(--cs-line-soft);
-  background: transparent;
-  font-size: 8.5px;
-  padding: 0 1px;
-  line-height: 12px;
+/* Слот: тип и название игрока — один поток текста на всю ширину строки.
+   Точки до скобок рисуются по низу последней строки, поэтому название
+   переносится целиком по словам, а не по буквам. */
+.cs-skill-lead--slot {
+  display: block;
+  overflow: visible;
+  cursor: text;
+  padding-bottom: 1px;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--cs-line-soft) 0 1px,
+    transparent 1px 3px
+  );
+  background-size: 100% 1px;
+  background-position: left bottom;
+  background-repeat: no-repeat;
 }
 
+.cs-skill-lead--slot .cs-skill-name {
+  cursor: text;
+  white-space: normal;
+  overflow: visible;
+  max-width: none;
+  text-overflow: clip;
+}
+
+/* Пустое название остаётся кликабельным и показывает место для ввода. */
+.cs-skill-lead--slot .cs-skill-custom-name:empty::before {
+  content: "";
+  display: inline-block;
+  width: 30px;
+  height: 9px;
+}
+
+.cs-skill-leader {
+  flex: 1 1 auto;
+  min-width: 4px;
+  align-self: flex-end;
+  height: 0;
+  margin-bottom: 2px;
+  border-bottom: 1px dotted var(--cs-line-soft);
+}
+
+.cs-skill-custom-name {
+  display: inline;
+  min-width: 1px;
+  outline: none;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  cursor: text;
+}
+
+.cs-skill-custom-name:focus,
+.cs-skill-custom-name:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 1px var(--cs-line);
+}
+
+/* Значения — в круглых скобках, столбцом у правого края. */
 .cs-skill-paren {
   flex: 0 0 auto;
   display: flex;
-  align-items: baseline;
-  gap: 1px;
-  font-size: 8.5px;
-  color: var(--cs-ink);
+  align-items: center;
+  gap: 0;
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--cs-ink-soft);
 }
 
 input.cs-skill-value {
   flex: 0 0 auto;
-  width: 18px;
+  width: 15px;
+  min-width: 15px;
+  height: 12px;
+  box-sizing: border-box;
   border: 0;
   background: transparent;
   text-align: center;
-  font-size: 9px;
+  font-size: 11px;
+  line-height: 12px;
   font-weight: 700;
+  color: var(--cs-ink);
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .cs-skill-pre {
-  flex: 0 0 auto;
-  font-size: 7.5px;
+  flex: 0 0 14px;
+  text-align: right;
+  font-size: 8.5px;
   color: var(--cs-ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -1351,7 +1551,7 @@ input.cs-skill-value {
 .cs-skill-extras {
   position: absolute;
   right: -2px;
-  top: -3px;
+  top: -2px;
   display: flex;
   gap: 1px;
   opacity: 0;
@@ -1376,28 +1576,25 @@ input.cs-skill-value {
 .cs-legend {
   display: flex;
   justify-content: flex-end;
-  align-items: flex-end;
+  align-items: baseline;
   gap: 18px;
   margin-top: 4px;
   padding: 0 4px;
 }
 
+/* Подвал листа 1 — поля того же вида, что «Имя» и «Прозвище» в шапке. */
 .cs-legend-cell {
   display: flex;
   align-items: baseline;
   gap: 5px;
-  border-bottom: 1px solid var(--cs-line);
   min-width: 96px;
-  padding: 0 2px 1px;
 }
 
 .cs-legend-input {
   width: 56px;
-  border: 0;
-  background: transparent;
   text-align: right;
   font-family: var(--cs-title);
-  font-size: 14px;
+  font-size: 15px;
   padding: 0;
   color: var(--cs-ink);
 }
@@ -2018,6 +2215,8 @@ input.cs-event-text {
   --cs-ink-soft: #4b4b45;
   --cs-line: rgba(29, 29, 27, 0.62);
   --cs-line-soft: rgba(29, 29, 27, 0.26);
+  /* Подчёркивание полей шапки и подвала — тот же серый, что у подписей. */
+  --cs-line-muted: rgba(75, 75, 69, 0.5);
   --cs-bar: #6a6b6a;
   --cs-bar-ink: #f7f6f2;
   --cs-title: "Iolanta Unicase", "Cormorant Unicase", Georgia, serif;

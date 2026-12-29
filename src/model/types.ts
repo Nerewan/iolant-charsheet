@@ -213,10 +213,14 @@ export interface CharacterSkill {
   difficulty: number;
   parentId?: string;
   halfInFormula?: boolean;
-  /** навык-слот: имя задаёт игрок, строк можно добавлять */
+  /** навык-слот: строки можно добавлять, тип навыка задан конфигом */
   slot?: boolean;
+  /** название, заданное игроком для навыка-слота («Огня», «Рапиры»); тип хранится в name */
+  customName?: string;
   /** строка, созданная игроком кнопкой «+» (её можно удалить) */
   custom?: boolean;
+  /** выбранная игроком характеристика: `null` — без характеристики, `undefined` — из конфига */
+  statIdOverride?: string | null;
 }
 
 export interface WeaponOverride {

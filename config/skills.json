@@ -1,6 +1,6 @@
 {
   "groups": [
-    { "id": "group.special", "name": "Особые", "statId": null, "appliesStress": false },
+    { "id": "group.special", "name": "Особые навыки", "statId": null, "appliesStress": false },
     { "id": "group.reflexes", "name": "Рефлексы", "statId": "stat.reflexes", "appliesStress": false },
     { "id": "group.intellect", "name": "Интеллект", "statId": "stat.intellect", "appliesStress": true },
     { "id": "group.craft", "name": "Ремесло", "statId": "stat.craft", "appliesStress": false },
@@ -20,15 +20,15 @@
     { "id": "skill.mysticEye", "name": "Мистический взор", "groupId": "group.special", "statId": "stat.mystic", "difficulty": 1 },
     { "id": "skill.charisLeadership", "name": "Харизматическое лидерство", "groupId": "group.special", "statId": "stat.charisma", "difficulty": 1 },
     { "id": "skill.emergencyRepair", "name": "Аварийный ремонт", "groupId": "group.special", "statId": "stat.craft", "difficulty": 1 },
-    { "id": "skill.innerEnergy", "name": "Внутренняя энергия", "groupId": "group.special", "statId": "stat.will", "difficulty": 1 },
+    { "id": "skill.innerEnergy", "name": "Внутренняя энергия", "groupId": "group.special", "statId": "stat.constitution", "difficulty": 1 },
     { "id": "skill.divineWill", "name": "Божественная воля", "groupId": "group.special", "statId": "stat.will", "difficulty": 1 },
     { "id": "skill.quietDeath", "name": "Тихая смерть", "groupId": "group.special", "statId": "stat.reflexes", "difficulty": 1 },
 
     { "id": "skill.athletics", "name": "Атлетика", "groupId": "group.reflexes", "difficulty": 1 },
     { "id": "skill.bow", "name": "Лук/Арбалет", "groupId": "group.reflexes", "difficulty": 1 },
     { "id": "skill.unarmed", "name": "Рукопашный бой", "groupId": "group.reflexes", "difficulty": 1 },
-    { "id": "skill.arts.1", "name": "Боевое искусство", "groupId": "group.reflexes", "difficulty": 1, "slot": true },
-    { "id": "skill.arts.2", "name": "Боевое искусство", "groupId": "group.reflexes", "difficulty": 1, "slot": true },
+    { "id": "skill.arts.1", "name": "Боевое искусство", "groupId": "group.reflexes", "difficulty": 1, "slot": true, "halfInFormula": true },
+    { "id": "skill.arts.2", "name": "Боевое искусство", "groupId": "group.reflexes", "difficulty": 1, "slot": true, "halfInFormula": true },
     { "id": "skill.riding.1", "name": "Верховая езда", "groupId": "group.reflexes", "difficulty": 1, "slot": true },
     { "id": "skill.riding.2", "name": "Верховая езда", "groupId": "group.reflexes", "difficulty": 1, "slot": true },
     { "id": "skill.riding.3", "name": "Верховая езда", "groupId": "group.reflexes", "difficulty": 1, "slot": true },
@@ -79,7 +79,7 @@
     { "id": "skill.threat", "name": "Угроза", "groupId": "group.will", "difficulty": 1 },
     { "id": "skill.drugsResist", "name": "Устойчив. к нарк./пыткам", "groupId": "group.will", "difficulty": 1 },
     { "id": "skill.criminalKnowledge", "name": "Знание криминала", "groupId": "group.will", "difficulty": 1 },
-    { "id": "skill.meditation", "name": "Медитация", "groupId": "group.will", "difficulty": 1 },
+    { "id": "skill.meditation", "name": "Медитация", "groupId": "group.will", "difficulty": 3 },
 
     { "id": "skill.disguise", "name": "Маскировка", "groupId": "group.appearance", "difficulty": 1 },
     { "id": "skill.wardrobe", "name": "Гардероб", "groupId": "group.appearance", "difficulty": 1 },

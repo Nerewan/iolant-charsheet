@@ -72,6 +72,33 @@ export interface FieldOptions {
   max?: number;
   step?: number;
   readonly?: boolean;
+  /** тянуть поле ввода по содержимому: длинное значение расширяет поле влево */
+  autofit?: boolean;
+  /** наименьшая ширина автоподгоняемого поля, px */
+  minWidth?: number;
+}
+
+let measureCanvas: CanvasRenderingContext2D | null = null;
+
+/** Ширина текста в пикселях для заданного шрифта — без вставки в документ. */
+export function measureText(text: string, font: string): number {
+  if (!measureCanvas) measureCanvas = document.createElement("canvas").getContext("2d");
+  if (!measureCanvas) return 0;
+  measureCanvas.font = font;
+  return measureCanvas.measureText(text).width;
+}
+
+/** Ширина поля ввода по содержимому: значение не обрезается, а расширяет поле. */
+export function fitToContent(input: HTMLInputElement, min = 15): void {
+  const style = getComputedStyle(input);
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const text = input.value.trim() || "0";
+  input.style.width = `${Math.max(min, Math.ceil(measureText(text, font)) + 3)}px`;
+}
+
+/** Досчитывает размеры полей, которым нужен настоящий DOM: ширину поля по содержимому. */
+export function refreshSizedFields(root: HTMLElement): void {
+  root.querySelectorAll<HTMLInputElement>("input.cs-autofit").forEach((input) => fitToContent(input));
 }
 
 export function numberInput(
@@ -80,7 +107,11 @@ export function numberInput(
   options: FieldOptions = {},
 ): HTMLInputElement {
   const input = el("input", {
-    cls: ["cs-num", ...(Array.isArray(options.cls) ? options.cls : options.cls ? [options.cls] : [])],
+    cls: [
+      "cs-num",
+      ...(options.autofit ? ["cs-autofit"] : []),
+      ...(Array.isArray(options.cls) ? options.cls : options.cls ? [options.cls] : []),
+    ],
     attr: {
       type: "number",
       placeholder: options.placeholder,
@@ -97,6 +128,7 @@ export function numberInput(
     onChange(Number.isFinite(parsed) ? parsed : 0);
   });
   if (options.onCommit) input.addEventListener("change", options.onCommit);
+  if (options.autofit) input.addEventListener("input", () => fitToContent(input, options.minWidth ?? 15));
   return input;
 }
 
@@ -129,6 +161,95 @@ export function textArea(
   area.addEventListener("input", () => onChange(area.value));
   if (options.onCommit) area.addEventListener("change", options.onCommit);
   return area;
+}
+
+/** Ставит каретку в конец элемента. */
+export function caretToEnd(node: HTMLElement): void {
+  const selection = node.ownerDocument.getSelection();
+  if (!selection) return;
+  const range = node.ownerDocument.createRange();
+  range.selectNodeContents(node);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/**
+ * Строка, которую игрок правит прямо в потоке текста: текст обтекает стоящую перед ним
+ * надпись и занимает всю ширину, переносится по словам, а не по буквам.
+ */
+export function inlineText(
+  value: string,
+  onChange: (value: string) => void,
+  options: FieldOptions = {},
+): HTMLSpanElement {
+  const span = el("span", {
+    cls: options.cls,
+    attr: {
+      contenteditable: "true",
+      role: "textbox",
+      spellcheck: "false",
+      "enterkeyhint": "done",
+      "aria-label": options.title,
+    },
+  });
+  span.textContent = value;
+
+  const read = (): string => span.textContent ?? "";
+  let dirty = false;
+  span.addEventListener("input", () => {
+    dirty = true;
+    // Разметку из буфера или автозамены сводим к простому тексту.
+    if (span.childElementCount > 0) {
+      span.textContent = read();
+      caretToEnd(span);
+    }
+    onChange(read());
+  });
+  span.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      // Перенос строки — только по ширине, не по Enter.
+      event.preventDefault();
+      span.blur();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      span.textContent = value;
+      dirty = false;
+      onChange(value);
+      span.blur();
+    }
+  });
+  // Вставка — только простым текстом и в одну строку.
+  span.addEventListener("paste", (event) => {
+    event.preventDefault();
+    const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/[\r\n]+/g, " ").trim();
+    if (!text) return;
+    const selection = span.ownerDocument.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const node = span.ownerDocument.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    dirty = true;
+    onChange(read());
+  });
+  span.addEventListener("blur", () => {
+    // Пустая строка не должна оставлять после себя случайный <br>.
+    if (!read().trim()) span.textContent = "";
+    // При перерисовке листа поле уже вынуто из документа: повторный commit не нужен.
+    // Сам commit откладываем: к этому моменту уже известно, куда ушёл фокус,
+    // и перерисовка вернёт его на новое место, а не обратно в это поле.
+    if (!dirty || !span.isConnected) return;
+    dirty = false;
+    window.setTimeout(() => {
+      if (span.isConnected) options.onCommit?.();
+    }, 0);
+  });
+  return span;
 }
 
 export function selectField(

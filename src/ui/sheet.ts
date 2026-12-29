@@ -68,7 +68,7 @@ export function sheetHeader(
   });
   for (const field of fields) {
     const input = el("input", {
-      cls: "cs-line-input",
+      cls: ["cs-line-input", options.plain ? "cs-plain-input" : ""].filter(Boolean).join(" "),
       attr: { type: "text" },
       on: {
         input: (ev) => field.onChange((ev.target as HTMLInputElement).value),
@@ -79,7 +79,15 @@ export function sheetHeader(
     grid.append(
       el(
         "div",
-        { cls: ["cs-line-field", field.wide ? "cs-line-field--wide" : ""].filter(Boolean).join(" ") },
+        {
+          cls: [
+            "cs-line-field",
+            field.wide ? "cs-line-field--wide" : "",
+            options.plain ? "cs-plain-field" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        },
         el("span", { cls: "cs-line-label", text: field.label }),
         input,
       ),
@@ -148,11 +156,12 @@ export function lineField(
 
 /** Квадрат со значением (число, текст или поле ввода). Подпись — под квадратом, как в бланке. */
 export function square(label: string, body: Child, note?: string, cls?: string): HTMLElement {
+  // Название ресурса — над полем, подпись о подсчёте — под ним.
   return el(
     "div",
     { cls: "cs-square" },
-    el("div", { cls: ["cs-square-box", cls].filter(Boolean).join(" ") }, body),
     el("span", { cls: "cs-square-label", text: label }),
+    el("div", { cls: ["cs-square-box", cls].filter(Boolean).join(" ") }, body),
     note ? el("span", { cls: "cs-square-note", text: note }) : null,
   );
 }
@@ -191,12 +200,20 @@ export interface Popover {
  * Панель, которая появляется рядом с якорем внутри `container`
  * (позиционирование абсолютное, координаты от контейнера).
  */
-export function createPopover(container: HTMLElement, build: (root: HTMLElement) => void): Popover {
+export function createPopover(
+  container: HTMLElement,
+  build: (root: HTMLElement) => void,
+  onClose?: () => void,
+): Popover {
   const root = el("div", { cls: "cs-pop", attr: { hidden: true } });
   build(root);
   container.append(root);
 
-  const close = () => root.setAttribute("hidden", "true");
+  const close = () => {
+    if (root.hasAttribute("hidden")) return;
+    root.setAttribute("hidden", "true");
+    onClose?.();
+  };
   const toggle = () => {
     if (root.hasAttribute("hidden")) root.removeAttribute("hidden");
     else close();
@@ -213,14 +230,50 @@ export function createPopover(container: HTMLElement, build: (root: HTMLElement)
   return { root, close, toggle };
 }
 
-/** Ставит панель под якорем, не выходя за правый край контейнера. */
+/**
+ * Ставит панель под якорем, не выходя за правый край контейнера.
+ * В узком контейнере (строка навыка, строка характеристики) панель шире его,
+ * поэтому ей разрешено выходить вправо: она остаётся под якорем.
+ * Если снизу до края листа места нет (нижние строки навыков), панель раскрывается
+ * вверх — лист от этого не удлиняется.
+ */
 export function placePopover(pop: Popover, anchor: HTMLElement, container: HTMLElement): void {
   const rect = anchor.getBoundingClientRect();
-  const base = container.getBoundingClientRect();
-  pop.root.style.left = `${Math.max(0, Math.min(rect.left - base.left, base.width - 170))}px`;
-  pop.root.style.top = `${rect.bottom - base.top + 3}px`;
-}
 
+  // Скрытую панель нельзя измерить: показываем её на один кадр невидимой.
+  const wasHidden = pop.root.hasAttribute("hidden");
+  if (wasHidden) {
+    pop.root.style.visibility = "hidden";
+    pop.root.removeAttribute("hidden");
+  }
+  const width = pop.root.offsetWidth || 170;
+  const height = pop.root.offsetHeight;
+
+  // Координаты панели отсчитываются от её offsetParent (строка, блок), а место
+  // проверяем по всему листу: снизу может не хватить высоты даже при высоком блоке.
+  const parent = (pop.root.offsetParent as HTMLElement | null) ?? container;
+  const base = parent.getBoundingClientRect();
+  const page = (container.closest(".cs-page") ?? container).getBoundingClientRect();
+
+  const maxLeft = base.width >= width + 40 ? base.width - width - 2 : base.width - 40;
+  const left = Math.max(0, Math.min(rect.left - base.left, maxLeft));
+
+  let top = rect.bottom - base.top + 3;
+  const below = page.bottom - rect.bottom - 3;
+  if (height > below) {
+    const above = rect.top - base.top - height - 3;
+    const minTop = page.top - base.top + 2;
+    top = above >= minTop ? above : Math.max(0, page.bottom - base.top - height - 3);
+  }
+
+  pop.root.style.left = `${left}px`;
+  pop.root.style.top = `${top}px`;
+
+  if (wasHidden) {
+    pop.root.style.visibility = "";
+    pop.root.setAttribute("hidden", "true");
+  }
+}
 /** Строка панели «подпись — управление». */
 export function popRow(label: string, ...controls: Child[]): HTMLElement {
   return el("div", { cls: "cs-pop-row" }, el("span", { cls: "cs-pop-label", text: label }), ...controls);

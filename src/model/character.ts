@@ -10,6 +10,31 @@ import type {
 import { CHARACTER_SCHEMA_VERSION } from "./types.ts";
 import { normalizeFateDice } from "../calc/fate.ts";
 
+/** База id навыка-слота: `skill.aspect.3` → `skill.aspect`. */
+export function skillBaseId(id: string): string {
+  return id.replace(/\.\d+$/, "");
+}
+
+/** Название навыка для подсказок и списков: «Аспект: Огня». */
+export function skillDisplayName(skill: CharacterSkill): string {
+  const custom = skill.customName?.trim();
+  return custom ? `${skill.name}: ${custom}` : skill.name;
+}
+
+/**
+ * Старое сохранение хранило название слота целиком в `name` («Аспект Огня»):
+ * отделяем от типа то, что вписал игрок.
+ */
+function splitSlotName(name: string, typeName: string): string {
+  const text = name.trim();
+  if (text === typeName) return "";
+  if (text.startsWith(typeName)) {
+    const rest = text.slice(typeName.length).replace(/^[\s:—–,-]+/, "").trim();
+    if (rest) return rest;
+  }
+  return text;
+}
+
 export function makeId(prefix: string): string {
   const rnd =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -83,7 +108,7 @@ export function defaultEquipmentItem(
 export function defaultCharacter(id: string, name: string, config: ConfigBundle): Character {
   const now = new Date().toISOString();
   const stats: Record<string, number> = {};
-  for (const stat of config.stats.stats) stats[stat.id] = 5;
+  for (const stat of config.stats.stats) stats[stat.id] = 4;
   const fateDice: Record<string, number> = {};
   const fateDiceSpent: Record<string, number> = {};
   for (const die of config.fateDice.dice) {
@@ -128,6 +153,15 @@ export function defaultCharacter(id: string, name: string, config: ConfigBundle)
 }
 
 /**
+ * Характеристика навыка с учётом выбора игрока для текущего персонажа.
+ * `statIdOverride === null` — навык без характеристики, `undefined` — значение из конфига.
+ */
+export function skillStatId(skill: CharacterSkill): string | null {
+  if (skill.statIdOverride !== undefined) return skill.statIdOverride;
+  return skill.statId;
+}
+
+/**
  * Приводит загруженного персонажа к текущей схеме и дополняет недостающие
  * навыки/кубы/ячейки из конфигов. Ничего не удаляет.
  */
@@ -158,10 +192,40 @@ export function migrateCharacter(char: Character, config: ConfigBundle): Charact
     });
   }
 
+  // Характеристика по умолчанию берётся из конфига: правка `config/skills.json`
+  // доезжает до старых сохранений, если игрок не выбрал свою.
+  for (const def of config.skills.skills) {
+    const skill = byId.get(def.id);
+    if (!skill) continue;
+    if (skill.statIdOverride === undefined) {
+      skill.statId = def.statId ?? groups.get(def.groupId)?.statId ?? null;
+    }
+
+    // Сложность и «в формулах — половина» заданы таблицей, игрок их не правит:
+    // конфиг главнее сохранения, иначе старые персонажи не видят правок.
+    skill.difficulty = def.difficulty ?? config.progression.defaultDifficulty;
+    if (def.halfInFormula) skill.halfInFormula = true;
+    else delete skill.halfInFormula;
+  }
+
   const slotIds = new Set(config.skills.skills.filter((def) => def.slot).map((def) => def.id));
+  const typeNameById = new Map(config.skills.skills.map((def) => [def.id, def.name]));
+  const typeNameByBase = new Map(
+    config.skills.skills.map((def) => [skillBaseId(def.id), def.name] as const),
+  );
   for (const skill of c.skills) {
     if (typeof skill.slot !== "boolean") skill.slot = slotIds.has(skill.id) || Boolean(skill.custom);
     if (typeof skill.custom !== "boolean") skill.custom = false;
+    if (!skill.slot) continue;
+
+    // Название игрока — отдельно от типа навыка: раньше оно подменяло тип.
+    if (typeof skill.customName !== "string") skill.customName = "";
+    const typeName = typeNameById.get(skill.id) ?? typeNameByBase.get(skillBaseId(skill.id));
+    if (typeName && skill.name !== typeName) {
+      const custom = splitSlotName(skill.name, typeName);
+      if (!skill.customName.trim()) skill.customName = custom;
+      skill.name = typeName;
+    }
   }
 
   c.resources = c.resources ?? ({} as Character["resources"]);
@@ -176,6 +240,9 @@ export function migrateCharacter(char: Character, config: ConfigBundle): Charact
   // Сумма кубов не больше Судьбы — в том числе у старых сохранений.
   normalizeFateDice(r, config);
   r.luck = r.luck ?? { max: 0, left: 0 };
+  // «Осталось» не может быть больше «было».
+  r.luck.max = Math.max(0, Math.round(Number(r.luck.max) || 0));
+  r.luck.left = Math.min(Math.max(0, Math.round(Number(r.luck.left) || 0)), r.luck.max);
   r.priest = Boolean(r.priest);
   for (const key of ["soul", "corruption", "energy", "obm", "stress", "insomnia", "exhaustion"] as const) {
     if (typeof r[key] !== "number") r[key] = key === "soul" ? 100 : 0;

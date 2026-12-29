@@ -3,7 +3,7 @@ import type CharsheetPlugin from "../main.ts";
 import type { Character, EquipmentItem, FeatureEntry } from "../model/types.ts";
 import { computeStats } from "../calc/stats.ts";
 import { computeWounds } from "../calc/wounds.ts";
-import { el, button, iconButton, selectField } from "../ui/dom.ts";
+import { el, button, iconButton, selectField, refreshSizedFields } from "../ui/dom.ts";
 import { PAGE_HEIGHT, PAGE_WIDTH } from "../ui/sheet.ts";
 import { ArmorModal, ConfirmModal, FateModal, FeatureModal, PromptModal, WeaponModal } from "../ui/modals.ts";
 import { renderSheet1 } from "./sheet1.ts";
@@ -27,6 +27,17 @@ export class SheetView extends ItemView {
   /** множитель к масштабу «по ширине»: 1 — страница целиком по ширине окна */
   private zoom = 1;
   private resizeObserver: ResizeObserver | null = null;
+  /** какой лист и персонаж показаны: перерисовка того же вида сохраняет позицию взгляда */
+  private renderedKey = "";
+
+  /** Позиция взгляда и активное поле — чтобы перерисовка не сбрасывала их. */
+  private pendingView: {
+    top: number;
+    left: number;
+    path: number[] | null;
+    start: number | null;
+    end: number | null;
+  } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -70,11 +81,17 @@ export class SheetView extends ItemView {
 
   render(): void {
     const root = this.contentEl;
-    root.empty();
-    root.addClass("cs-view");
-
     const characters = this.plugin.characters;
     const character = this.currentCharacter();
+
+    // Позицию взгляда сохраняем только при перерисовке того же листа:
+    // смена вкладки или персонажа начинается с начала страницы.
+    const key = `${this.activeTab}|${this.activeCharacterId ?? ""}`;
+    this.pendingView = key === this.renderedKey ? this.captureView() : null;
+    this.renderedKey = key;
+
+    root.empty();
+    root.addClass("cs-view");
 
     root.append(this.renderToolbar(characters, character));
 
@@ -101,7 +118,107 @@ export class SheetView extends ItemView {
           ? renderSheet4(context)
           : renderSheet1(context);
 
-    root.append(this.renderStage(sheet));
+    const stage = this.renderStage(sheet);
+    root.append(stage);
+    refreshSizedFields(stage);
+    // После загрузки шрифта ширина текста меняется — поля по содержимому считаем ещё раз.
+    void document.fonts?.ready.then(() => {
+      if (stage.isConnected) refreshSizedFields(stage);
+    });
+  }
+
+  /** Путь от корня вкладки к узлу — по нему поле находится после перерисовки. */
+  private nodePath(root: HTMLElement, node: Node): number[] | null {
+    const path: number[] = [];
+    let current: Node | null = node;
+    while (current && current !== root) {
+      const parent: Node | null = current.parentNode;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.childNodes, current) as number);
+      current = parent;
+    }
+    return current === root ? path : null;
+  }
+
+  private nodeByPath(root: HTMLElement, path: number[]): Node | null {
+    let current: Node | null = root;
+    for (const index of path) {
+      current = current?.childNodes[index] ?? null;
+      if (!current) return null;
+    }
+    return current;
+  }
+
+  /** Смещение каретки в простом поле (contenteditable): считаем символы до неё. */
+  private caretOffset(node: HTMLElement): { start: number; end: number } | null {
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0) return null;
+    if (!node.contains(selection.anchorNode) || !node.contains(selection.focusNode)) return null;
+    const before = (container: Node | null, offset: number): number => {
+      if (!container) return 0;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      range.setEnd(container, offset);
+      return range.toString().length;
+    };
+    return {
+      start: before(selection.anchorNode, selection.anchorOffset),
+      end: before(selection.focusNode, selection.focusOffset),
+    };
+  }
+
+  /** Ставит каретку в простом поле на сохранённое место. */
+  private restoreCaret(node: HTMLElement, start: number, end: number): void {
+    const pointAt = (offset: number): { node: Node; offset: number } => {
+      let remaining = Math.max(0, offset);
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let last: Text | null = null;
+      for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+        const text = current as Text;
+        if (remaining <= text.data.length) return { node: text, offset: remaining };
+        remaining -= text.data.length;
+        last = text;
+      }
+      return last ? { node: last, offset: last.data.length } : { node, offset: 0 };
+    };
+    const from = pointAt(start);
+    const to = pointAt(Math.max(start, end));
+    const range = document.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    const selection = document.getSelection();
+    if (!selection) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  private captureView(): {
+    top: number;
+    left: number;
+    path: number[] | null;
+    start: number | null;
+    end: number | null;
+  } {
+    const scroll = this.contentEl.querySelector<HTMLElement>(".cs-scroll");
+    const active = document.activeElement;
+    let path: number[] | null = null;
+    let start: number | null = null;
+    let end: number | null = null;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+      path = this.nodePath(this.contentEl, active);
+      if (path) {
+        start = active.selectionStart;
+        end = active.selectionEnd;
+      }
+    } else if (active instanceof HTMLElement && active.isContentEditable) {
+      path = this.nodePath(this.contentEl, active);
+      const caret = path ? this.caretOffset(active) : null;
+      if (caret) {
+        start = caret.start;
+        end = caret.end;
+      }
+    }
+    return { top: scroll?.scrollTop ?? 0, left: scroll?.scrollLeft ?? 0, path, start, end };
   }
 
   /** Лист A4 целиком, масштабированный под ширину окна (как страница PDF). */
@@ -127,7 +244,37 @@ export class SheetView extends ItemView {
 
     this.resizeObserver = new ResizeObserver(apply);
     this.resizeObserver.observe(scroll);
-    window.requestAnimationFrame(apply);
+    const view = this.pendingView;
+    this.pendingView = null;
+    // Высоту страницы задаёт apply(), поэтому позицию взгляда возвращаем после неё.
+    window.requestAnimationFrame(() => {
+      apply();
+      if (!view) return;
+      scroll.scrollTop = view.top;
+      scroll.scrollLeft = view.left;
+      if (!view.path) return;
+      const node = this.nodeByPath(this.contentEl, view.path);
+      if (node instanceof HTMLElement && node.isContentEditable) {
+        node.focus({ preventScroll: true });
+        if (view.start !== null) {
+          try {
+            this.restoreCaret(node, view.start, view.end ?? view.start);
+          } catch {
+            // поле перерисовано без текста — фокуса достаточно
+          }
+        }
+        return;
+      }
+      if (!(node instanceof HTMLInputElement) && !(node instanceof HTMLTextAreaElement)) return;
+      node.focus({ preventScroll: true });
+      if (view.start !== null && view.end !== null) {
+        try {
+          node.setSelectionRange(view.start, view.end);
+        } catch {
+          // у type=number выделение не выставляется — фокуса достаточно
+        }
+      }
+    });
     return scroll;
   }
 

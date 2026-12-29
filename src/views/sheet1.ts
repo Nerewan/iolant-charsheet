@@ -1,4 +1,4 @@
-import { checkbox, el, hint, numberInput, textInput, iconButton } from "../ui/dom.ts";
+import { checkbox, el, hint, inlineText, numberInput, iconButton, caretToEnd, type Child } from "../ui/dom.ts";
 import {
   bar,
   barTool,
@@ -27,17 +27,19 @@ import {
 } from "../calc/skills.ts";
 import { stressHint } from "../calc/stress.ts";
 import { statBonusSources } from "../calc/stats.ts";
-import { defaultEquipmentItem } from "../model/character.ts";
+import { defaultEquipmentItem, skillBaseId, skillStatId } from "../model/character.ts";
 import type { CharacterSkill, EquipmentItem } from "../model/types.ts";
 
-/** Колонки навыков: порядок групп повторяет бланк. */
-/** Группы навыков разложены по четырём колонкам бланка так, чтобы столбцы были ровными. */
+/** Колонки навыков: порядок групп по столбцам бланка. */
 const SKILL_COLUMNS: string[][] = [
-  ["group.reflexes", "group.will"],
-  ["group.intellect", "group.appearance"],
-  ["group.mystic", "group.special"],
-  ["group.craft", "group.charisma", "group.expert", "group.constitution"],
+  ["group.special", "group.reflexes"],
+  ["group.intellect", "group.craft"],
+  ["group.will", "group.appearance", "group.charisma", "group.constitution"],
+  ["group.mystic", "group.expert"],
 ];
+
+/** Группы без заголовка: экспертные строки идут продолжением «Мистического дара». */
+const SKILL_GROUPS_WITHOUT_TITLE = new Set(["group.expert"]);
 
 /** Сколько строк таблицы оружия показывать всегда (как на бланке). */
 const WEAPON_ROWS = 5;
@@ -84,72 +86,114 @@ function renderStats(ctx: SheetContext): HTMLElement {
   const list = el("div", { cls: "cs-stats" });
   const wrapper = el("div", { cls: "cs-block" }, bar("Характеристики"), panelTight(list));
 
-  // «Удача»: по нажатию на квадрат открываются счётчики «было / осталось».
-  const luckPop = createPopover(wrapper, (root) => {
-    const r = ctx.character.resources;
-    const maxValue = el("span", { cls: "cs-num-cell", text: "" });
-    const leftValue = el("span", { cls: "cs-num-cell", text: "" });
-    const refresh = () => {
-      maxValue.setText(String(r.luck.max));
-      leftValue.setText(String(r.luck.left));
-    };
-    root.append(
-      popRow("Удача, было", miniButton("−", () => {
-        r.luck.max = Math.max(0, r.luck.max - 1);
-        refresh();
-        ctx.save();
-      }), maxValue, miniButton("+", () => {
-        r.luck.max += 1;
-        refresh();
-        ctx.save();
-      })),
-      popRow("Осталось", miniButton("−", () => {
-        r.luck.left = Math.max(0, r.luck.left - 1);
-        refresh();
-        ctx.save();
-      }), leftValue, miniButton("+", () => {
-        r.luck.left += 1;
-        refresh();
-        ctx.save();
-      })),
-      el("div", { cls: "cs-muted", text: "Переброс — 2, узнать бросок мастера — 1, +N к броску — N." }),
-    );
-    refresh();
-  });
-
   for (const stat of ctx.config.stats.stats) {
     const total = ctx.stats[stat.id];
     if (!total) continue;
-    const sources = statBonusSources(ctx.character, stat.id);
+    const isLuck = stat.id === "stat.luck";
+    const r = ctx.character.resources;
 
-    const base = numberInput(total.base, (v) => {
-      ctx.character.stats[stat.id] = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), cls: "cs-stat-base" });
+    // В квадрате — «база / итог» через косую черту, у Удачи — «было / осталось».
+    const baseNode = el("span", { cls: "cs-stat-base", text: isLuck ? String(r.luck.max) : String(total.base) });
+    const totalNode = el("span", {
+      cls: ["cs-stat-total", !isLuck && total.total === 0 ? "cs-dead" : ""].filter(Boolean).join(" "),
+      text: isLuck ? String(r.luck.left) : String(total.total),
+    });
+    const box = el("div", { cls: "cs-stat-box cs-stat-box--button" }, baseNode, totalNode);
+    const sources = isLuck ? [] : statBonusSources(ctx.character, stat.id);
+    let dirty = false;
+    let summary: HTMLElement | null = null;
 
-    const box = el(
-      "div",
-      { cls: ["cs-stat-box", stat.id === "stat.luck" ? "cs-stat-box--button" : ""].filter(Boolean).join(" ") },
-      base,
-      el(
-        "span",
-        { cls: ["cs-stat-total", total.total === 0 ? "cs-dead" : ""].filter(Boolean).join(" "), text: String(total.total) },
-      ),
-    );
+    // Разбор бонусов пересчитывается вместе с цифрой в квадрате.
+    const summaryText = () =>
+      [
+        `Бонусы: ${total.bonus > 0 ? "+" : ""}${total.bonus}`,
+        ...sources.map((source) => `${source.label}: ${source.value > 0 ? "+" : ""}${source.value}`),
+        `Итог: ${(ctx.character.stats[stat.id] ?? 0) + total.bonus}`,
+        (ctx.character.stats[stat.id] ?? 0) + total.bonus === 0 ? "0 — персонаж погиб" : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
 
-    if (stat.id === "stat.luck") {
-      box.addEventListener("click", () => {
-        placePopover(luckPop, box, wrapper);
-        luckPop.toggle();
-      });
-    }
+    const refresh = () => {
+      if (isLuck) {
+        baseNode.setText(String(r.luck.max));
+        totalNode.setText(String(r.luck.left));
+        return;
+      }
+      const base = ctx.character.stats[stat.id] ?? 0;
+      const value = base + total.bonus;
+      baseNode.setText(String(base));
+      totalNode.setText(String(value));
+      totalNode.toggleClass("cs-dead", value === 0);
+      summary?.setText(summaryText());
+    };
+
+    // Изменение в окне сразу меняет цифры в квадрате; лист пересчитывается при закрытии.
+    const pop = createPopover(wrapper, (root) => {
+      root.append(el("div", { cls: "cs-pop-title", text: stat.name }));
+
+      // `read` возвращает значение после ограничений: поле показывает то, что записано в модели
+      // (например, «Осталось» не может стать больше «было»).
+      const counter = (label: string, value: number, set: (next: number) => void, read: () => number) => {
+        const field = numberInput(value, (next) => {
+          set(next);
+          field.value = String(read());
+          refresh();
+        }, { cls: "cs-pop-input", min: 0, title: `${label}: прямой ввод` });
+        // Счётчик берёт текущее значение из поля: после прямого ввода оно уже другое.
+        const step = (delta: number) => {
+          const wanted = Math.max(0, Math.round(Number(field.value) || 0) + delta);
+          field.value = String(wanted);
+          set(wanted);
+          field.value = String(read());
+          refresh();
+        };
+        root.append(
+          popRow(label, miniButton("−", () => step(-1)), field, miniButton("+", () => step(1))),
+        );
+        return field;
+      };
+
+      if (isLuck) {
+        let leftField: HTMLInputElement | null = null;
+        counter("Было", r.luck.max, (next) => {
+          r.luck.max = Math.max(0, Math.round(next) || 0);
+          r.luck.left = Math.min(r.luck.left, r.luck.max);
+          if (leftField) leftField.value = String(r.luck.left);
+          dirty = true;
+          ctx.save();
+        }, () => r.luck.max);
+        leftField = counter("Осталось", r.luck.left, (next) => {
+          r.luck.left = Math.min(r.luck.max, Math.max(0, Math.round(next) || 0));
+          dirty = true;
+          ctx.save();
+        }, () => r.luck.left);
+        root.append(el("div", { cls: "cs-muted", text: "«Осталось» не больше «было». Переброс — 2, узнать бросок мастера — 1, +N к броску — N." }));
+      } else {
+        counter("Значение", ctx.character.stats[stat.id] ?? 0, (next) => {
+          ctx.character.stats[stat.id] = Math.max(0, Math.round(next) || 0);
+          dirty = true;
+          ctx.save();
+        }, () => ctx.character.stats[stat.id] ?? 0);
+        summary = el("div", { cls: "cs-pop-text", text: summaryText() });
+        root.append(summary);
+      }
+    }, () => {
+      if (dirty) ctx.commit();
+    });
+
+    box.addEventListener("click", () => {
+      placePopover(pop, box, wrapper);
+      pop.toggle();
+    });
 
     hint(
       box,
       [
-        stat.id === "stat.luck" ? "Нажмите, чтобы открыть «было / осталось»" : "",
-        `Прокачиваемая часть: ${total.base}`,
-        ...sources.map((s) => `${s.label}: ${s.value > 0 ? "+" : ""}${s.value}`),
+        stat.hint,
+        isLuck ? "Нажмите, чтобы изменить «было / осталось»" : "Нажмите, чтобы изменить значение",
+        isLuck ? `Было: ${r.luck.max}, осталось: ${r.luck.left}` : `Прокачиваемая часть: ${total.base}`,
+        ...(!isLuck ? total.sources.map((s) => `${s.label}: ${s.value > 0 ? "+" : ""}${s.value}`) : []),
         `Итог: ${total.total}`,
         total.total === 0 ? "0 — персонаж погиб" : "",
       ]
@@ -231,8 +275,8 @@ function energySquare(ctx: SheetContext, container: HTMLElement, fallback: numbe
   const node = el(
     "div",
     { cls: "cs-square" },
-    box,
     el("span", { cls: "cs-square-label", text: label() }),
+    box,
     el("span", { cls: "cs-square-note", text: r.priest ? "вместо Энергии" : "" }),
   );
 
@@ -308,7 +352,7 @@ function renderFate(ctx: SheetContext): HTMLElement {
   box.addEventListener("click", () => ctx.openFate());
   hint(box, "Судьба: очки и кубы.\nНажатие — настройки Судьбы.");
 
-  return el("div", { cls: "cs-square" }, box, el("span", { cls: "cs-square-label", text: "Судьба" }));
+  return el("div", { cls: "cs-square" }, el("span", { cls: "cs-square-label", text: "Судьба" }), box);
 }
 
 function bindLongPress(target: HTMLElement, action: () => void, ms = 550): void {
@@ -333,23 +377,17 @@ function renderZones(ctx: SheetContext): HTMLElement {
   const armor = computeArmor(ctx.character, ctx.config);
   const roll = ctx.character.zoneRoll;
   const list = el("div", { cls: "cs-zones" });
-  const wrapper = el(
+  // Плашка бланка: две строки, разделённые горизонтальной линией.
+  // Нажатие на неё тоже открывает ввод броска 1d100, как и на ячейку зоны.
+  const zonesBar = el(
     "div",
-    { cls: "cs-block" },
-    el(
-      "div",
-      { cls: "cs-zones-row" },
-      // Плашка бланка: две строки, разделённые горизонтальной линией.
-      el(
-        "div",
-        { cls: "cs-bar cs-bar--zones" },
-        el("span", { cls: "cs-bar-title", text: "Зона поражения" }),
-        el("span", { cls: "cs-zones-divider", attr: { "aria-hidden": "true" } }),
-        el("span", { cls: "cs-bar-title", text: "Очки брони" }),
-      ),
-      list,
-    ),
+    { cls: "cs-bar cs-bar--zones cs-bar--button" },
+    el("span", { cls: "cs-bar-title", text: "Зона поражения" }),
+    el("span", { cls: "cs-zones-divider", attr: { "aria-hidden": "true" } }),
+    el("span", { cls: "cs-bar-title", text: "Очки брони" }),
   );
+  hint(zonesBar, "Нажмите, чтобы ввести бросок 1d100");
+  const wrapper = el("div", { cls: "cs-block" }, el("div", { cls: "cs-zones-row" }, zonesBar, list));
 
   const pop = createPopover(wrapper, (root) => {
     root.append(
@@ -370,6 +408,13 @@ function renderZones(ctx: SheetContext): HTMLElement {
   const hovered = el("div", { cls: "cs-pop-title", text: "" });
   const detail = el("div", { cls: "cs-pop-text", text: "" });
   pop.root.prepend(hovered, detail);
+
+  zonesBar.addEventListener("click", () => {
+    hovered.setText("Бросок зоны поражения");
+    detail.setText(roll === null ? "Бросок не задан: подсветки нет" : `1d100 = ${roll}`);
+    placePopover(pop, zonesBar, wrapper);
+    pop.toggle();
+  });
 
   for (const zone of ctx.config.hitZones.zones) {
     const zoneArmor = armor[zone.id];
@@ -570,28 +615,43 @@ function renderWeapons(ctx: SheetContext): HTMLElement {
 
   const damageNames = new Map(ctx.config.damageTypes.types.map((type) => [type.id, type.name]));
 
-  for (const item of weapons.slice(0, WEAPON_ROWS)) {
+  // Все надетые виды оружия видны: таблица прокручивается, лист не удлиняется.
+  // Пустые строки добиваются до пяти и сжимаются, если место нужно высоким строкам.
+  const rows = el("div", { cls: "cs-weapons-rows" });
+  body.append(rows);
+  let shown = 0;
+  for (const item of weapons) {
     if (!item.weapon) continue;
-    body.append(renderWeaponRow(ctx, item, damageNames));
+    rows.append(renderWeaponRow(ctx, item, damageNames));
+    shown += 1;
   }
-  for (let i = weapons.length; i < WEAPON_ROWS; i += 1) {
-    body.append(el("div", { cls: "cs-table-row cs-table-empty" }, ...Array.from({ length: 10 }, () => el("span"))));
+  for (let i = shown; i < WEAPON_ROWS; i += 1) {
+    rows.append(el("div", { cls: "cs-table-row cs-table-empty" }, ...Array.from({ length: 10 }, () => el("span"))));
   }
 
-  return el(
-    "div",
-    { cls: "cs-block" },
-    bar("Оружие", [
-      barTool("+", "Добавить оружие", () => {
-        const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
-        item.place = "V";
-        ctx.character.equipment.push(item);
-        ctx.commit();
-        ctx.openWeapon(item);
-      }),
-    ]),
-    body,
-  );
+  const title = bar("Оружие", [
+    barTool("+", "Добавить оружие", () => {
+      const item = defaultEquipmentItem("Новое оружие", "weapon", ctx.config);
+      item.place = "V";
+      ctx.character.equipment.push(item);
+      ctx.commit();
+      ctx.openWeapon(item);
+    }),
+  ]);
+  title.addClass("cs-bar--left");
+
+  return el("div", { cls: "cs-block cs-block--weapons" }, title, body);
+}
+
+/** Кубы с возможностью переноса перед «+» и «−»: «2d10» / «+3». */
+function breakableDice(value: string): Child[] {
+  const parts = value.split(/(?=[+−-])/).filter(Boolean);
+  const nodes: Child[] = [];
+  parts.forEach((part, index) => {
+    if (index > 0) nodes.push(el("wbr"));
+    nodes.push(part);
+  });
+  return nodes;
 }
 
 function renderWeaponRow(
@@ -610,11 +670,14 @@ function renderWeaponRow(
   const nameCell = el("span", { cls: "cs-link", text: item.name || "Без названия" });
   nameCell.addEventListener("click", () => ctx.openWeapon(item));
 
+  // Сначала буква типа урона, затем кубы. Строка переносится после пробелов и перед «+»/«−».
   const damageCell = hint(
     el(
       "div",
       { cls: "cs-weapon-damage" },
-      ...item.weapon.damages.map((entry) => el("span", { cls: "cs-damage-entry", text: `${entry.dice} ${entry.typeId}` })),
+      ...item.weapon.damages.map((entry) =>
+        el("span", { cls: "cs-damage-entry" }, `${entry.typeId} `, ...breakableDice(entry.dice)),
+      ),
     ),
     item.weapon.damages.map((entry) => `${damageNames.get(entry.typeId) ?? entry.typeId}: ${entry.dice}`).join("\n") || "—",
   );
@@ -669,26 +732,46 @@ function renderSkills(ctx: SheetContext): HTMLElement {
       const skills = ctx.character.skills.filter((skill) => skill.groupId === groupId);
       if (skills.length === 0) continue;
 
-      const block = el("div", { cls: "cs-skill-group" });
-      block.append(el("div", { cls: "cs-skill-group-title", text: group.name }));
+      const block = el("div", {
+        cls: ["cs-skill-group", groupId === "group.expert" ? "cs-skill-group--expert" : ""]
+          .filter(Boolean)
+          .join(" "),
+      });
+      if (!SKILL_GROUPS_WITHOUT_TITLE.has(groupId)) {
+        block.append(
+          el("div", {
+            cls: [
+              "cs-skill-group-title",
+              groupId === "group.special" ? "cs-skill-group-title--special" : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            text: group.name,
+          }),
+        );
+      }
       for (const skill of skills) block.append(renderSkillRow(ctx, skill));
       column.append(block);
     }
     wrapper.append(column);
   }
 
-  return el(
-    "div",
-    { cls: "cs-block cs-block--skills" },
-    bar("Навыки", [
-      barTool(
-        "?",
-        "Предварительная сумма — {Характеристика} + {Навык} без куба 1d10. Штраф −3 при значении навыка ниже 1.",
-        () => undefined,
-      ),
-    ]),
-    wrapper,
+  // Плашки-заголовка нет: пояснение висит подсказкой на всей таблице.
+  const block = el("div", { cls: "cs-block cs-block--skills" }, wrapper);
+  return hint(
+    block,
+    "Предварительная сумма — {Характеристика} + {Навык} без куба 1d10. Штраф −3 при значении навыка ниже 1.",
   );
+}
+
+/** Характеристика навыка по конфигу: у слотов — по типу, у созданных строк — как у соседа. */
+function defaultSkillStatId(ctx: SheetContext, skill: CharacterSkill): string | null {
+  const def =
+    ctx.config.skills.skills.find((entry) => entry.id === skill.id) ??
+    ctx.config.skills.skills.find((entry) => skillBaseId(entry.id) === skillBaseId(skill.id));
+  if (!def) return skill.statId;
+  const group = ctx.config.skills.groups.find((entry) => entry.id === def.groupId);
+  return def.statId ?? group?.statId ?? null;
 }
 
 function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
@@ -699,24 +782,65 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
     oglsh: ctx.oglsh,
   });
   const invalid = skillValidation(ctx.character, skill);
-  const editableName = Boolean(skill.slot || skill.custom);
 
-  const nameNode = editableName
-    ? textInput(skill.name, (v) => {
-        skill.name = v;
+  // Двойной клик (ПК) или долгое нажатие (мобильный) по названию выбирает
+  // характеристику навыка — только для текущего персонажа.
+  const statTip = `Двойной клик или долгое нажатие — выбрать характеристику (сейчас: ${check.statName})`;
+  const nameNode = hint(
+    el("span", { cls: "cs-skill-name", text: skill.name }),
+    skill.slot ? statTip : `${skill.name}\n${statTip}`,
+  );
+
+
+  // У навыка-слота тип задан конфигом и не правится: игрок вписывает своё название рядом.
+  // Название продолжает тип в общем потоке текста: строка заполняется целиком,
+  // а перенос идёт по словам, без разрыва посередине слова.
+  const slotName = skill.slot
+    ? inlineText(skill.customName ?? "", (v) => {
+        skill.customName = v;
         ctx.save();
-      }, { onCommit: () => ctx.commit(), cls: "cs-skill-custom-name" })
-    : el("span", { cls: "cs-skill-name", text: skill.name });
+      }, {
+        onCommit: () => ctx.commit(),
+        cls: "cs-skill-custom-name",
+        title: "Название навыка",
+      })
+    : null;
 
   const row = el(
     "div",
-    { cls: ["cs-skill-row", invalid ? "cs-invalid" : ""].filter(Boolean).join(" ") },
+    { cls: ["cs-skill-row", skill.slot ? "cs-skill-row--slot" : "", invalid ? "cs-invalid" : ""].filter(Boolean).join(" ") },
     renderDifficultyDots(skill.difficulty),
-    nameNode,
-    numberInput(skill.value, (v) => {
-      skill.value = v;
-      ctx.save();
-    }, { onCommit: () => ctx.commit(), cls: "cs-skill-value" }),
+    // Название и точечный пунктир до скобок: пунктир занимает остаток строки.
+    el(
+      "span",
+      {
+        cls: ["cs-skill-lead", skill.slot ? "cs-skill-lead--slot" : ""].filter(Boolean).join(" "),
+        // Клик по пустому месту строки ставит каретку в название.
+        on: slotName
+          ? {
+              click: (event) => {
+                if (event.target !== event.currentTarget || !slotName) return;
+                slotName.focus();
+                caretToEnd(slotName);
+              },
+            }
+          : undefined,
+      },
+      nameNode,
+      // Пробел между типом и названием — место возможного переноса.
+      slotName ? " " : null,
+      slotName ?? el("span", { cls: "cs-skill-leader" }),
+    ),
+    el(
+      "span",
+      { cls: "cs-skill-paren" },
+      "(",
+      numberInput(skill.value, (v) => {
+        skill.value = v;
+        ctx.save();
+      }, { onCommit: () => ctx.commit(), cls: "cs-skill-value", autofit: true, minWidth: 15 }),
+      ")",
+    ),
     hint(el("span", { cls: "cs-skill-pre", text: String(check.preSum) }), skillHint(check)),
     el(
       "span",
@@ -730,13 +854,47 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
         : null,
     ),
   );
+  const statPicker = createPopover(row, (root) => {
+    const defaultId = defaultSkillStatId(ctx, skill);
+    const current = skillStatId(skill);
+    root.append(el("div", { cls: "cs-pop-title", text: "Характеристика навыка" }));
+    const option = (label: string, active: boolean, value: string | null | undefined) => {
+      const node = el("button", {
+        cls: ["cs-pop-option", active ? "cs-pop-option--active" : ""].filter(Boolean).join(" "),
+        text: label,
+        on: {
+          click: () => {
+            skill.statIdOverride = value;
+            ctx.commit();
+          },
+        },
+      });
+      root.append(node);
+    };
+    const defaultName = defaultId ? (ctx.stats[defaultId]?.name ?? "—") : "нет";
+    option(`По умолчанию (${defaultName})`, skill.statIdOverride === undefined, undefined);
+    option("Без характеристики", current === null && skill.statIdOverride !== undefined, null);
+    for (const stat of ctx.config.stats.stats) {
+      if (stat.id === "stat.luck") continue;
+      option(stat.name, skill.statIdOverride !== undefined && current === stat.id, stat.id);
+    }
+  });
+  const openStatPicker = () => {
+    placePopover(statPicker, nameNode, row);
+    statPicker.toggle();
+  };
+  nameNode.addEventListener("dblclick", openStatPicker);
+  bindLongPress(nameNode, openStatPicker);
+
   if (invalid) hint(row, invalid);
   return row;
 }
 
 function renderDifficultyDots(difficulty: number): HTMLElement {
   const dots = el("span", { cls: "cs-difficulty" });
-  const count = Math.max(0, Math.round(difficulty) - 1);
+  // Обычная сложность 1 точек не даёт, повышенная — по одной точке на единицу сложности.
+  const value = Math.max(1, Math.round(difficulty));
+  const count = value > 1 ? value : 0;
   const columns = Math.ceil(count / 3);
   for (let col = 0; col < columns; col += 1) {
     const column = el("span", { cls: "cs-dot-col" });
@@ -746,7 +904,7 @@ function renderDifficultyDots(difficulty: number): HTMLElement {
     dots.append(column);
   }
   if (count > 0) {
-    hint(dots, `Коэффициент сложности прокачки: ×${difficulty}\nТочек: ${count} (по 3 в столбце — как на кубике d6)`);
+    hint(dots, `Сложность изучения: ${value}\nТочек: ${count} (по 3 в столбце — как на кубике d6)`);
   }
   return dots;
 }
@@ -766,7 +924,14 @@ function renderAddSlotButton(ctx: SheetContext, skill: CharacterSkill): HTMLElem
       const num = Number(sibling.id.slice(base.length + 1));
       if (Number.isFinite(num) && num >= nextIndex) nextIndex = num + 1;
     }
-    const newSkill: CharacterSkill = { ...skill, id: `${base}.${nextIndex}`, value: 0, slot: true, custom: true };
+    const newSkill: CharacterSkill = {
+      ...skill,
+      id: `${base}.${nextIndex}`,
+      value: 0,
+      slot: true,
+      custom: true,
+      customName: "",
+    };
     const anchor = siblings.find((s) => s.id === skill.id) ?? siblings[siblings.length - 1] ?? skill;
     const lastIndex = ctx.character.skills.indexOf(anchor);
     ctx.character.skills.splice(lastIndex + 1, 0, newSkill);
@@ -781,12 +946,12 @@ function renderLegend(ctx: SheetContext): HTMLElement {
   const cell = (label: string, value: number, set: (v: number) => void) =>
     el(
       "div",
-      { cls: "cs-legend-cell" },
+      { cls: "cs-legend-cell cs-plain-field" },
       el("span", { cls: "cs-line-label", text: label }),
       numberInput(value, (v) => {
         set(v);
         ctx.save();
-      }, { onCommit: () => ctx.commit(), cls: "cs-legend-input" }),
+      }, { onCommit: () => ctx.commit(), cls: ["cs-legend-input", "cs-plain-input"] }),
     );
 
   return el(

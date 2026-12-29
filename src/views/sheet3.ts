@@ -1,7 +1,7 @@
 import { el, hint, textArea, textInput, iconButton } from "../ui/dom.ts";
 import { bar, barTool, page, panel, sheetHeader } from "../ui/sheet.ts";
 import type { SheetContext } from "./common.ts";
-import { makeId } from "../model/character.ts";
+import { makeId, skillDisplayName } from "../model/character.ts";
 import { FeatureModal } from "../ui/modals.ts";
 import type { Character, FeatureEntry } from "../model/types.ts";
 
@@ -154,5 +154,5 @@ function renderBonusList(bonuses: { label: string; value: number; kind: string }
 }
 
 export function skillOptions(character: Character): { value: string; label: string }[] {
-  return character.skills.map((skill) => ({ value: skill.id, label: skill.name }));
+  return character.skills.map((skill) => ({ value: skill.id, label: skillDisplayName(skill) }));
 }
