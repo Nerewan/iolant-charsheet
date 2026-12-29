@@ -837,15 +837,15 @@ input.cs-num.cs-plain-input:focus-visible {
   box-shadow: inset 0 0 0 1px var(--cs-line-soft);
 }
 
-/* Диагональ делит квадрат на два треугольника: база — в верхнем левом,
-   итог — в нижнем правом. Подпись занимает прямоугольник от своего угла,
-   поэтому её центр близок к центру тяжести треугольника и не задевает линию;
-   двузначные значения (до 99) тоже помещаются. */
+/* Диагональ из нижнего левого угла в верхний правый делит квадрат на два
+   треугольника: база — левее и ниже середины, итог — правее и выше, как две
+   половины дроби у косой черты. Сдвиг от прежних мест — четверть ширины и
+   половина высоты цифры; значения 0–99 не задевают линию и не выходят за рамку. */
 .cs-stat-base,
 .cs-stat-total {
   position: absolute;
-  width: 56%;
-  height: 48%;
+  width: 50%;
+  height: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -857,12 +857,12 @@ input.cs-num.cs-plain-input:focus-visible {
 
 .cs-stat-base {
   left: 0;
-  top: 0;
+  top: 2px;
 }
 
 .cs-stat-total {
   right: 0;
-  bottom: 0;
+  top: 7px;
 }
 
 /* Квадраты ресурсов: подпись под квадратом, как в бланке */
@@ -1412,19 +1412,25 @@ input.cs-num.cs-plain-input:focus-visible {
   font-weight: 700;
 }
 
+/* Точки сложности: ряды по 3, новый ряд добавляется сверху. Блок по центру
+   своего места и по горизонтали, и по вертикали; ширина фиксирована —
+   название навыка не сдвигается от числа точек. */
 .cs-difficulty {
-  display: flex;
-  gap: 1px;
-  align-items: flex-start;
-  flex: 0 0 auto;
-  width: 11px;
-  transform: translateY(2px);
-}
-
-.cs-dot-col {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  width: 11px;
+}
+
+.cs-dot-row {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  justify-content: center;
 }
 
 .cs-dot {

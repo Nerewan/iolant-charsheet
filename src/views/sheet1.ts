@@ -895,16 +895,17 @@ function renderDifficultyDots(difficulty: number): HTMLElement {
   // Обычная сложность 1 точек не даёт, повышенная — по одной точке на единицу сложности.
   const value = Math.max(1, Math.round(difficulty));
   const count = value > 1 ? value : 0;
-  const columns = Math.ceil(count / 3);
-  for (let col = 0; col < columns; col += 1) {
-    const column = el("span", { cls: "cs-dot-col" });
-    for (let row = 0; row < 3; row += 1) {
-      if (col * 3 + row < count) column.append(el("span", { cls: "cs-dot" }));
-    }
-    dots.append(column);
+  // Ряды идут по 3 точки; следующий ряд появляется сверху, поэтому первый ряд — нижний.
+  const rows = Math.ceil(count / 3);
+  for (let back = 0; back < rows; back += 1) {
+    const rowIndex = rows - 1 - back;
+    const inRow = Math.min(3, count - rowIndex * 3);
+    const row = el("span", { cls: "cs-dot-row" });
+    for (let i = 0; i < inRow; i += 1) row.append(el("span", { cls: "cs-dot" }));
+    dots.append(row);
   }
   if (count > 0) {
-    hint(dots, `Сложность изучения: ${value}\nТочек: ${count} (по 3 в столбце — как на кубике d6)`);
+    hint(dots, `Сложность изучения: ${value}\nТочек: ${count} (по 3 в строке, новый ряд выше)`);
   }
   return dots;
 }
