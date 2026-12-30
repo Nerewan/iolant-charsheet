@@ -20,6 +20,7 @@ export function renderEquipment(ctx: SheetContext): HTMLElement {
         { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit(), wide: true },
       ],
       "page",
+      { plain: true },
     ),
     el(
       "div",

@@ -35,15 +35,19 @@ export function renderMagic(ctx: SheetContext): HTMLElement {
 
   return page(
     "cs-sheet-magic",
-    sheetHeader([
-      {
-        label: "Имя",
-        value: ctx.character.name,
-        onChange: (v) => (ctx.character.name = v),
-        onCommit: () => ctx.commit(),
-        wide: true,
-      },
-    ]),
+    sheetHeader(
+      [
+        {
+          label: "Имя",
+          value: ctx.character.name,
+          onChange: (v) => (ctx.character.name = v),
+          onCommit: () => ctx.commit(),
+          wide: true,
+        },
+      ],
+      "page",
+      { plain: true },
+    ),
     el(
       "div",
       { cls: "cs-block cs-block--spells" },
