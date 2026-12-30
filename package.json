@@ -1,6 +1,6 @@
 {
   "name": "iolant-charsheet",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Плагин листа персонажа «Хроники Иоланта»",
   "type": "module",
