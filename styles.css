@@ -183,8 +183,9 @@
 
 .cs-nav-arrow__ink {
   /* Толстый вариант: на листе ≈9 px, на телефоне ≈4 px.
-     Заполнения нет — только обводка в цвет плашек заголовков. */
-  stroke: var(--cs-bar, #6a6b6a);
+     Заполнения нет — только обводка в цвет панели, где перечислены
+     характеристики (`--cs-paper-2`), как у фона этого списка. */
+  stroke: var(--cs-paper-2, #dcdbd6);
   stroke-width: 2.8;
 }
 
@@ -1261,7 +1262,8 @@ input.cs-num.cs-plain-input:focus-visible {
 
 .cs-zone-range {
   align-self: end;
-  font-size: 6.5px;
+  /* Значения куба — тем же размером, что и название зоны. */
+  font-size: 7.5px;
   font-weight: 600;
   color: var(--cs-ink-soft);
   font-variant-numeric: tabular-nums;
@@ -1483,7 +1485,8 @@ input.cs-num.cs-plain-input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0;
-  font-size: 9px;
+  /* Размер как у заголовков таблицы: колонка «Особое» — самая узкая. */
+  font-size: 7px;
   line-height: 1.12;
   overflow: visible;
   min-width: 0;
