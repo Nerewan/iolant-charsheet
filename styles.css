@@ -1602,20 +1602,37 @@ input.cs-num.cs-plain-input:focus-visible {
   margin-top: 6px;
 }
 
-/* Экспертные строки отделены чертой: она заменяет заголовок и стоит там же — по центру промежутка. */
+/* Экспертные строки отделены чертой: она заменяет заголовок и стоит там же — по центру промежутка.
+   Справа черта подрезана под кнопку добавления — её иконка стоит на линии. */
 .cs-skill-group.cs-skill-group--expert {
+  position: relative;
   margin-top: 14px;
-  border-top: 1px solid var(--cs-line);
+}
+
+.cs-skill-group.cs-skill-group--expert::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 19px;
+  height: 1px;
+  background: var(--cs-line);
 }
 
 /* Служебная строка экспертной группы стоит на месте разделительной черты
-   и занимает тот же промежуток: кнопка «+» справа, высота не растёт. */
+   и занимает тот же промежуток: кнопка добавления справа, высота не растёт. */
 .cs-skill-group-tools {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   height: 13px;
   margin-bottom: 1px;
+}
+
+/* Иконка добавления экспертного навыка — по центру разделительной черты. */
+.cs-skill-group--expert .cs-skill-group-tools .cs-skill-add {
+  position: relative;
+  top: -6px;
 }
 
 /* «Особые навыки» — на волосок крупнее прочих групп. */
@@ -1823,7 +1840,10 @@ input.cs-skill-value {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  /* Цвет задаёт только кнопка: значок наследует его через currentColor. */
   color: var(--cs-ink);
+  font-size: 10px;
+  line-height: 1;
   cursor: pointer;
 }
 
