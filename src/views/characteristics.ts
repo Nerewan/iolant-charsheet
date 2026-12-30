@@ -29,6 +29,9 @@ import { statBonusSources } from "../calc/stats.ts";
 import { defaultEquipmentItem, skillBaseId, skillDisplayName, skillStatId } from "../model/character.ts";
 import type { CharacterSkill, EquipmentItem } from "../model/types.ts";
 
+/** Векторные значки интерфейса: разметка SVG. */
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 /** Колонки навыков: порядок групп по столбцам бланка. */
 const SKILL_COLUMNS: string[][] = [
   ["group.special", "group.reflexes"],
@@ -983,15 +986,58 @@ function slotSamples(skills: CharacterSkill[]): CharacterSkill[] {
   return list;
 }
 
+/** Значок «плюс в скруглённом квадрате»: контур и крест рисуются цветом текста. */
+function addSlotIcon(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", "cs-skill-add__icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  // Темы Obsidian красят svg сплошной заливкой — гасим её и атрибутом, и инлайном.
+  svg.setAttribute("fill", "none");
+  svg.style.fill = "none";
+  const box = document.createElementNS(SVG_NS, "rect");
+  box.setAttribute("x", "2.25");
+  box.setAttribute("y", "2.25");
+  box.setAttribute("width", "11.5");
+  box.setAttribute("height", "11.5");
+  box.setAttribute("rx", "3");
+  box.setAttribute("fill", "none");
+  box.setAttribute("stroke", "currentColor");
+  box.setAttribute("stroke-width", "1.4");
+  const vertical = document.createElementNS(SVG_NS, "line");
+  vertical.setAttribute("x1", "8");
+  vertical.setAttribute("y1", "5.1");
+  vertical.setAttribute("x2", "8");
+  vertical.setAttribute("y2", "10.9");
+  vertical.setAttribute("stroke", "currentColor");
+  vertical.setAttribute("stroke-width", "1.4");
+  vertical.setAttribute("stroke-linecap", "round");
+  const horizontal = document.createElementNS(SVG_NS, "line");
+  horizontal.setAttribute("x1", "5.1");
+  horizontal.setAttribute("y1", "8");
+  horizontal.setAttribute("x2", "10.9");
+  horizontal.setAttribute("y2", "8");
+  horizontal.setAttribute("stroke", "currentColor");
+  horizontal.setAttribute("stroke-width", "1.4");
+  horizontal.setAttribute("stroke-linecap", "round");
+  svg.append(box, vertical, horizontal);
+  return svg;
+}
+
 /**
- * Кнопка «+» в заголовке группы (Фехтование, Знание языка, Школа, Аспект, Эксперт и т.п.).
+ * Кнопка добавления навыка в заголовке группы (Фехтование, Знание языка, Школа, Аспект, Эксперт и т.п.).
  * Один тип слота — строка добавляется сразу; несколько — сначала выбор типа.
  */
 function renderAddSlotButton(ctx: SheetContext, samples: CharacterSkill[]): HTMLElement {
   const only = samples.length === 1 ? samples[0] : null;
+  const label = only ? `Добавить навык: ${only.name}` : "Добавить навык";
   const button = hint(
-    el("button", { cls: "cs-skill-add", text: "+" }),
-    only ? `Добавить навык: ${only.name}` : "Добавить навык",
+    el("button", {
+      cls: "cs-skill-add",
+      attr: { type: "button", "aria-label": label },
+    }, addSlotIcon()),
+    label,
   );
   if (only) {
     button.addEventListener("click", () => addSlotRow(ctx, only));
