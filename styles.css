@@ -2740,3 +2740,10 @@ body.is-mobile :is(.cs-page, .cs-pop) :is(input:not([type="checkbox"]), textarea
 body.is-mobile .cs-page::after {
   display: none;
 }
+
+/* Обрезка страницы нужна была только шумовому слою. В Android WebView
+   страница с overflow: hidden внутри масштабируемого слоя при появлении
+   клавиатуры (изменение высоты окна) может залиться чёрным. */
+body.is-mobile .cs-page {
+  overflow: visible;
+}

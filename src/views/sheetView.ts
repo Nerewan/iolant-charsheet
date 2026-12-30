@@ -1,4 +1,4 @@
-import { ItemView, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, type WorkspaceLeaf } from "obsidian";
 import type CharsheetPlugin from "../main.ts";
 import type { Character, EquipmentItem, FeatureEntry } from "../model/types.ts";
 import { computeStats } from "../calc/stats.ts";
@@ -319,26 +319,39 @@ export class SheetView extends ItemView {
     stage.append(scaler);
     scroll.append(stage);
 
-    const apply = () => {
+    let lastClientWidth = -1;
+
+    const apply = (force = false) => {
+      const clientWidth = scroll.clientWidth;
+      // На телефоне клавиатура меняет только высоту окна, а масштаб и размеры
+      // страницы зависят от ширины. Пересчёт при появлении клавиатуры
+      // перерисовывал масштабируемый слой, и Android WebView заливал его чёрным.
+      if (!force && Platform.isMobile && clientWidth === lastClientWidth) return;
+      lastClientWidth = clientWidth;
       const styles = window.getComputedStyle(scroll);
       const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-      const available = Math.max(240, scroll.clientWidth - padding);
+      const available = Math.max(240, clientWidth - padding);
       const fit = Math.min(1, available / PAGE_WIDTH);
       const scale = fit * this.zoom;
       const height = Math.max(PAGE_HEIGHT, scaler.scrollHeight);
       this.scale = scale;
-      scaler.style.transform = `scale(${scale})`;
-      stage.style.width = `${PAGE_WIDTH * scale}px`;
-      stage.style.height = `${height * scale}px`;
+      const transform = `scale(${scale})`;
+      const stageWidth = `${PAGE_WIDTH * scale}px`;
+      const stageHeight = `${height * scale}px`;
+      // Пишем только изменившиеся значения: лишняя запись того же стиля
+      // тоже помечает слой грязным и заставляет WebView его перерисовывать.
+      if (scaler.style.transform !== transform) scaler.style.transform = transform;
+      if (stage.style.width !== stageWidth) stage.style.width = stageWidth;
+      if (stage.style.height !== stageHeight) stage.style.height = stageHeight;
     };
 
     this.scrollEl = scroll;
     this.stageEl = stage;
-    this.applyLayout = apply;
+    this.applyLayout = () => apply(true);
     this.attachZoom(scroll);
     this.attachPan(scroll);
 
-    this.resizeObserver = new ResizeObserver(apply);
+    this.resizeObserver = new ResizeObserver(() => apply());
     this.resizeObserver.observe(scroll);
 
     const view = this.pendingView;
