@@ -10,11 +10,11 @@ const EVENT_ROWS = 10;
 /** Строк «Дополнительно» в каждой колонке бланка. */
 const FEATURE_ROWS = 11;
 
-export function renderSheet3(ctx: SheetContext): HTMLElement {
+export function renderLore(ctx: SheetContext): HTMLElement {
   const c = ctx.character;
 
   return page(
-    "cs-sheet-3",
+    "cs-sheet-lore",
     sheetHeader([
       { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
     ]),

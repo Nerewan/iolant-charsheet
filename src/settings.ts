@@ -3,7 +3,7 @@ import type CharsheetPlugin from "./main.ts";
 import { el, hint } from "./ui/dom.ts";
 
 export interface CharsheetSettings {
-  /** сколько колонок особенностей на листе 3 */
+  /** сколько колонок особенностей на листе «Лор» */
   featuresColumns: 1 | 2;
   /** цветовые коды кубов судьбы: id куба -> цвет */
   dieColors: Record<string, string>;
@@ -34,7 +34,7 @@ export class CharsheetSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Колонки особенностей")
-      .setDesc("Сколько колонок выводить на листе 3 в разделе «Дополнительно»")
+      .setDesc("Сколько колонок выводить на листе «Лор» в разделе «Дополнительно»")
       .addDropdown((dropdown) => {
         dropdown.addOption("1", "Одна колонка");
         dropdown.addOption("2", "Две колонки");
@@ -55,7 +55,7 @@ export class CharsheetSettingTab extends PluginSettingTab {
       const line = el(
         "div",
         { cls: "cs-settings-die" },
-        el("span", { cls: "cs-fate-dot", style: { background: color }, text: die.code }),
+        el("span", { cls: "cs-fate-dot", style: { "--die-color": color }, text: die.code }),
         el("span", { cls: "cs-settings-die-name", text: die.name }),
       );
       hint(line, die.hint);

@@ -201,7 +201,7 @@ export class FateModal extends Modal {
       const row = el(
         "div",
         { cls: "cs-fate-row" },
-        el("span", { cls: "cs-fate-dot", style: { background: die.color }, text: die.code }),
+        el("span", { cls: "cs-fate-dot", style: { "--die-color": die.color }, text: die.code }),
         el("span", { cls: "cs-fate-name", text: die.name }),
         minus,
         count,

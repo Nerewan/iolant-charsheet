@@ -10,11 +10,11 @@ const GEAR_ROWS = 24;
 /** Сколько строк «Иного» показывать всегда. */
 const MISC_ROWS = 5;
 
-export function renderSheet2(ctx: SheetContext): HTMLElement {
+export function renderEquipment(ctx: SheetContext): HTMLElement {
   const c = ctx.character;
 
   return page(
-    "cs-sheet-2",
+    "cs-sheet-equipment",
     sheetHeader(
       [
         { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
@@ -23,11 +23,11 @@ export function renderSheet2(ctx: SheetContext): HTMLElement {
     ),
     el(
       "div",
-      { cls: "cs-s2-top" },
-      el("div", { cls: "cs-s2-col" }, renderMoney(ctx), renderMisc(ctx)),
-      el("div", { cls: "cs-s2-col" }, renderPlaces(ctx)),
+      { cls: "cs-equipment-top" },
+      el("div", { cls: "cs-equipment-col" }, renderMoney(ctx), renderMisc(ctx)),
+      el("div", { cls: "cs-equipment-col" }, renderPlaces(ctx)),
     ),
-    renderEquipment(ctx),
+    renderGear(ctx),
   );
 }
 
@@ -168,7 +168,7 @@ function placeOptions(ctx: SheetContext): { value: string; label: string }[] {
   return options;
 }
 
-function renderEquipment(ctx: SheetContext): HTMLElement {
+function renderGear(ctx: SheetContext): HTMLElement {
   const items = ctx.character.equipment;
 
   return el(

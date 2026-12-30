@@ -30,11 +30,11 @@ function newSpell(): SpellEntry {
   };
 }
 
-export function renderSheet4(ctx: SheetContext): HTMLElement {
+export function renderMagic(ctx: SheetContext): HTMLElement {
   const spells = ctx.character.spells;
 
   return page(
-    "cs-sheet-4",
+    "cs-sheet-magic",
     sheetHeader([
       {
         label: "Имя",

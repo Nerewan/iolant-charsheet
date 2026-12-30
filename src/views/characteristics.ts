@@ -1,4 +1,4 @@
-import { checkbox, el, hint, inlineText, numberInput, iconButton, caretToEnd, type Child } from "../ui/dom.ts";
+import { checkbox, el, hint, inlineText, numberInput, caretToEnd, type Child } from "../ui/dom.ts";
 import {
   bar,
   barTool,
@@ -8,7 +8,6 @@ import {
   page,
   panel,
   panelTight,
-  placePopover,
   popRow,
   sheetHeader,
   valueSquare,
@@ -44,11 +43,11 @@ const SKILL_GROUPS_WITHOUT_TITLE = new Set(["group.expert"]);
 /** Сколько строк таблицы оружия показывать всегда (как на бланке). */
 const WEAPON_ROWS = 5;
 
-export function renderSheet1(ctx: SheetContext): HTMLElement {
+export function renderCharacteristics(ctx: SheetContext): HTMLElement {
   const c = ctx.character;
 
   return page(
-    "cs-sheet-1",
+    "cs-sheet-characteristics",
     sheetHeader(
       [
         { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit(), wide: true },
@@ -63,12 +62,12 @@ export function renderSheet1(ctx: SheetContext): HTMLElement {
     ),
     el(
       "div",
-      { cls: "cs-s1-main" },
+      { cls: "cs-characteristics-main" },
       renderFateRail(ctx),
-      el("div", { cls: "cs-s1-left" }, renderStats(ctx), renderResources(ctx)),
+      el("div", { cls: "cs-characteristics-left" }, renderStats(ctx), renderResources(ctx)),
       el(
         "div",
-        { cls: "cs-s1-right" },
+        { cls: "cs-characteristics-right" },
         renderZones(ctx),
         // МТТ стоит слева от ранений: подпись над значением, далее сетка ранений.
         el("div", { cls: "cs-block" }, el("div", { cls: "cs-health-row" }, renderCombat(ctx), renderWounds(ctx))),
@@ -183,7 +182,6 @@ function renderStats(ctx: SheetContext): HTMLElement {
     });
 
     box.addEventListener("click", () => {
-      placePopover(pop, box, wrapper);
       pop.toggle();
     });
 
@@ -301,7 +299,6 @@ function energySquare(ctx: SheetContext, container: HTMLElement, fallback: numbe
   });
 
   box.addEventListener("click", () => {
-    placePopover(pop, box, container);
     pop.toggle();
   });
   hint(box, "Энергия (у жреца — ОБМ).\nНажатие — значение и переключатель «Жрец».");
@@ -319,7 +316,7 @@ function derivedSquare(entry: DerivedValue | undefined): HTMLElement {
 
 /**
  * Кубы судьбы живут в левом поле листа (`.cs-fate-rail`): колонка привязана
- * к верху основной сетки (`.cs-s1-main`), на 26 px ниже плашки «Характеристики».
+ * к верху основной сетки (`.cs-characteristics-main`), на 26 px ниже плашки «Характеристики».
  */
 function renderFateRail(ctx: SheetContext): HTMLElement | null {
   const r = ctx.character.resources;
@@ -331,7 +328,7 @@ function renderFateRail(ctx: SheetContext): HTMLElement | null {
     for (let i = 0; i < remaining; i += 1) {
       const color = ctx.plugin.settings.dieColors[die.id] ?? die.color;
       // Без подписи: тип куба различается цветом, название — в подсказке.
-      const icon = el("div", { cls: "cs-die", style: { background: color } });
+      const icon = el("div", { cls: "cs-die", style: { "--die-color": color } });
       hint(icon, `${die.name}: ${die.hint}\nДвойной клик или долгое нажатие — потратить`);
       const spend = () => {
         r.fateDiceSpent[die.id] = Math.min(total, (r.fateDiceSpent[die.id] ?? 0) + 1);
@@ -412,7 +409,6 @@ function renderZones(ctx: SheetContext): HTMLElement {
   zonesBar.addEventListener("click", () => {
     hovered.setText("Бросок зоны поражения");
     detail.setText(roll === null ? "Бросок не задан: подсветки нет" : `1d100 = ${roll}`);
-    placePopover(pop, zonesBar, wrapper);
     pop.toggle();
   });
 
@@ -440,7 +436,6 @@ function renderZones(ctx: SheetContext): HTMLElement {
           armorHint(zoneArmor),
         ].join("\n"),
       );
-      placePopover(pop, cell, wrapper);
       pop.toggle();
     });
     list.append(cell);
@@ -495,7 +490,6 @@ function renderCombat(ctx: SheetContext): HTMLElement {
   });
   box.classList.add("cs-mtt-box--button");
   box.addEventListener("click", () => {
-    placePopover(pop, box, wrapper);
     pop.toggle();
   });
 
@@ -737,17 +731,33 @@ function renderSkills(ctx: SheetContext): HTMLElement {
           .filter(Boolean)
           .join(" "),
       });
+      // Кнопка «+» живёт в заголовке группы: строки навыков остаются без кнопок,
+      // предварительную сумму ничто не перекрывает.
+      const slots = slotSamples(skills);
       if (!SKILL_GROUPS_WITHOUT_TITLE.has(groupId)) {
-        block.append(
-          el("div", {
+        const title = el(
+          "div",
+          {
             cls: [
               "cs-skill-group-title",
               groupId === "group.special" ? "cs-skill-group-title--special" : "",
             ]
               .filter(Boolean)
               .join(" "),
-            text: group.name,
-          }),
+          },
+          el("span", { cls: "cs-skill-group-name", text: group.name }),
+        );
+        if (slots.length > 0) title.append(renderAddSlotButton(ctx, slots));
+        block.append(title);
+      } else {
+        // У экспертной группы заголовка нет: служебная строка стоит на месте
+        // разделительной черты и держит ту же кнопку справа.
+        block.append(
+          el(
+            "div",
+            { cls: "cs-skill-group-tools" },
+            slots.length > 0 ? renderAddSlotButton(ctx, slots) : null,
+          ),
         );
       }
       for (const skill of skills) block.append(renderSkillRow(ctx, skill));
@@ -790,7 +800,6 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
     el("span", { cls: "cs-skill-name", text: skill.name }),
     skill.slot ? statTip : `${skill.name}\n${statTip}`,
   );
-
 
   // У навыка-слота тип задан конфигом и не правится: игрок вписывает своё название рядом.
   // Название продолжает тип в общем потоке текста: строка заполняется целиком,
@@ -843,17 +852,6 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
       ")",
     ),
     hint(el("span", { cls: "cs-skill-pre", text: String(check.preSum) }), skillHint(check)),
-    el(
-      "span",
-      { cls: "cs-skill-extras" },
-      renderAddSlotButton(ctx, skill),
-      skill.custom
-        ? iconButton("✕", "Удалить навык", () => {
-            ctx.character.skills = ctx.character.skills.filter((s) => s.id !== skill.id);
-            ctx.commit();
-          })
-        : null,
-    ),
   );
   let dirty = false;
   const statPicker = createPopover(row, (root) => {
@@ -906,12 +904,27 @@ function renderSkillRow(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
       if (stat.id === "stat.luck") continue;
       option(stat.name, skill.statIdOverride !== undefined && current === stat.id, stat.id);
     }
+    // Удаление — только у строк, созданных игроком кнопкой «+»: в самой строке
+    // кнопки нет, иначе она перекрывает предварительную сумму.
+    if (skill.custom) {
+      root.append(
+        el("button", {
+          cls: "cs-btn cs-btn-small cs-btn-danger cs-skill-delete",
+          text: "Удалить навык",
+          on: {
+            click: () => {
+              ctx.character.skills = ctx.character.skills.filter((s) => s.id !== skill.id);
+              ctx.commit();
+            },
+          },
+        }),
+      );
+    }
   }, () => {
     // Сложность уже сохранена; лист пересчитывается при закрытии окна.
     if (dirty) ctx.commit();
   });
   const openStatPicker = () => {
-    placePopover(statPicker, nameNode, row);
     statPicker.toggle();
   };
   nameNode.addEventListener("dblclick", openStatPicker);
@@ -956,34 +969,75 @@ function renderDifficultyDots(difficulty: number): HTMLElement {
   return dots;
 }
 
-/** Кнопка «+» для навыков-слотов (Фехтование, Знание языка, Школа, Аспект, Эксперт и т.п.). */
-function renderAddSlotButton(ctx: SheetContext, skill: CharacterSkill): HTMLElement {
-  if (!skill.slot) return el("span");
-  const match = /^(skill\.[a-zA-Z]+)\.(\d+)$/.exec(skill.id);
-  if (!match) return el("span");
-  const base = match[1];
-  return iconButton("+", "Добавить ещё один такой навык", () => {
-    const siblings = ctx.character.skills.filter(
-      (s) => /^skill\.[a-zA-Z]+\.\d+$/.test(s.id) && s.id.startsWith(`${base}.`),
-    );
-    let nextIndex = 1;
-    for (const sibling of siblings) {
-      const num = Number(sibling.id.slice(base.length + 1));
-      if (Number.isFinite(num) && num >= nextIndex) nextIndex = num + 1;
+/** Образцы слотов группы: по одному на тип (`skill.arts`, `skill.aspect`…). */
+function slotSamples(skills: CharacterSkill[]): CharacterSkill[] {
+  const seen = new Set<string>();
+  const list: CharacterSkill[] = [];
+  for (const skill of skills) {
+    if (!skill.slot) continue;
+    const base = skillBaseId(skill.id);
+    if (seen.has(base)) continue;
+    seen.add(base);
+    list.push(skill);
+  }
+  return list;
+}
+
+/**
+ * Кнопка «+» в заголовке группы (Фехтование, Знание языка, Школа, Аспект, Эксперт и т.п.).
+ * Один тип слота — строка добавляется сразу; несколько — сначала выбор типа.
+ */
+function renderAddSlotButton(ctx: SheetContext, samples: CharacterSkill[]): HTMLElement {
+  const only = samples.length === 1 ? samples[0] : null;
+  const button = hint(
+    el("button", { cls: "cs-skill-add", text: "+" }),
+    only ? `Добавить навык: ${only.name}` : "Добавить навык",
+  );
+  if (only) {
+    button.addEventListener("click", () => addSlotRow(ctx, only));
+    return button;
+  }
+  const picker = createPopover(button, (root) => {
+    root.append(el("div", { cls: "cs-pop-title", text: "Добавить навык" }));
+    for (const sample of samples) {
+      root.append(
+        el("button", {
+          cls: "cs-pop-option",
+          text: sample.name,
+          on: { click: () => addSlotRow(ctx, sample) },
+        }),
+      );
     }
-    const newSkill: CharacterSkill = {
-      ...skill,
-      id: `${base}.${nextIndex}`,
-      value: 0,
-      slot: true,
-      custom: true,
-      customName: "",
-    };
-    const anchor = siblings.find((s) => s.id === skill.id) ?? siblings[siblings.length - 1] ?? skill;
-    const lastIndex = ctx.character.skills.indexOf(anchor);
-    ctx.character.skills.splice(lastIndex + 1, 0, newSkill);
-    ctx.commit();
   });
+  button.addEventListener("click", () => picker.toggle());
+  return button;
+}
+
+/** Новая строка слота того же типа: `skill.arts.1` → `skill.arts.2`. */
+function addSlotRow(ctx: SheetContext, sample: CharacterSkill): void {
+  const base = skillBaseId(sample.id);
+  const siblings = ctx.character.skills.filter((s) => skillBaseId(s.id) === base && s.slot);
+  let nextIndex = 1;
+  for (const sibling of siblings) {
+    const num = Number(sibling.id.slice(base.length + 1));
+    if (Number.isFinite(num) && num >= nextIndex) nextIndex = num + 1;
+  }
+  const newSkill: CharacterSkill = {
+    ...sample,
+    id: `${base}.${nextIndex}`,
+    value: 0,
+    slot: true,
+    custom: true,
+    customName: "",
+    difficultyOverride: undefined,
+    statIdOverride: undefined,
+  };
+  // Новая строка встаёт вслед за последней строкой своего типа в группе.
+  const anchor = siblings[siblings.length - 1] ?? sample;
+  const found = ctx.character.skills.indexOf(anchor);
+  const at = found < 0 ? ctx.character.skills.length : found + 1;
+  ctx.character.skills.splice(at, 0, newSkill);
+  ctx.commit();
 }
 
 /* ---------- Подвал ---------- */

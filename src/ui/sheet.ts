@@ -196,83 +196,122 @@ export interface Popover {
   toggle: () => void;
 }
 
+/** Открытые окна: перерисовка листа должна снимать их, не трогая сохранение. */
+const openPopovers = new Set<() => void>();
+
 /**
- * Панель, которая появляется рядом с якорем внутри `container`
- * (позиционирование абсолютное, координаты от контейнера).
+ * Закрыть все мини-окна без `onClose`: лист перерисовывается заново,
+ * поэтому применять нечего, а окна от старой вёрстки держать не нужно.
+ */
+export function clearPopovers(): void {
+  for (const dismiss of Array.from(openPopovers)) dismiss();
+  openPopovers.clear();
+}
+
+/** Слой поверх интерфейса Obsidian: окна не масштабируются вместе с листом. */
+function popoverLayer(doc: Document): HTMLElement {
+  const existing = doc.body.querySelector<HTMLElement>(".cs-pop-layer");
+  if (existing) return existing;
+  const layer = doc.createElement("div");
+  layer.className = "cs-pop-layer";
+  doc.body.append(layer);
+  return layer;
+}
+
+/**
+ * Мини-окно листа: живёт в слое поверх интерфейса и открывается по центру экрана,
+ * поэтому не зависит от масштаба листа и от места якоря.
+ * `host` нужен только чтобы взять документ (всплывающее окно Obsidian).
  */
 export function createPopover(
-  container: HTMLElement,
+  host: HTMLElement,
   build: (root: HTMLElement) => void,
   onClose?: () => void,
 ): Popover {
-  const root = el("div", { cls: "cs-pop", attr: { hidden: true } });
+  const doc = host.ownerDocument ?? document;
+  const root = el("div", { cls: "cs-pop", attr: { hidden: true, tabindex: "-1" } });
   build(root);
-  container.append(root);
+
+  // Клик мимо окна закрывает его с применением введённого (onClose → commit).
+  // Тот же клик по триггеру не должен тут же открыть окно заново: помечаем,
+  // что окно закрыто этим нажатием, и гасим следующий toggle того же клика.
+  let closedByPointer = false;
+  let resetTimer: number | null = null;
+  let listening = false;
+
+  const isOpen = (): boolean => root.isConnected && !root.hasAttribute("hidden");
+
+  function startListening(): void {
+    if (listening) return;
+    listening = true;
+    // Фаза перехвата: окно закрывается, даже если обработчик ниже остановил всплытие.
+    doc.addEventListener("pointerdown", onDocumentPointerDown, true);
+  }
+
+  function stopListening(): void {
+    if (!listening) return;
+    listening = false;
+    doc.removeEventListener("pointerdown", onDocumentPointerDown, true);
+  }
+
+  /** Убрать окно со слоя, ничего не сохраняя. */
+  const dismiss = () => {
+    stopListening();
+    openPopovers.delete(dismiss);
+    root.setAttribute("hidden", "true");
+    root.remove();
+  };
 
   const close = () => {
-    if (root.hasAttribute("hidden")) return;
-    root.setAttribute("hidden", "true");
+    if (!isOpen()) return;
+    dismiss();
     onClose?.();
   };
+
+  function onDocumentPointerDown(event: PointerEvent): void {
+    if (!isOpen()) {
+      stopListening();
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Node && root.contains(target)) return;
+    closedByPointer = true;
+    close();
+    if (resetTimer !== null) window.clearTimeout(resetTimer);
+    // click того же нажатия приходит после pointerdown — сбрасываем флаг позже него.
+    resetTimer = window.setTimeout(() => {
+      resetTimer = null;
+      closedByPointer = false;
+    }, 0);
+  }
+
   const toggle = () => {
-    if (root.hasAttribute("hidden")) root.removeAttribute("hidden");
-    else close();
+    if (isOpen()) {
+      close();
+      return;
+    }
+    if (closedByPointer) {
+      // Это тот же клик, который только что закрыл окно, — не открываем снова.
+      closedByPointer = false;
+      if (resetTimer !== null) {
+        window.clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+      return;
+    }
+    popoverLayer(doc).append(root);
+    root.removeAttribute("hidden");
+    openPopovers.add(dismiss);
+    startListening();
+    // Фокус в окне: так работает Esc, а ввод идёт в поля мини-окна.
+    root.focus({ preventScroll: true });
   };
 
-  root.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-  container.addEventListener("pointerdown", (ev) => {
-    if (!root.hasAttribute("hidden") && ev.target instanceof Node && !root.contains(ev.target)) close();
-  });
   root.addEventListener("keydown", (ev) => {
     if ((ev as KeyboardEvent).key === "Escape") close();
   });
 
   return { root, close, toggle };
-}
-
-/**
- * Ставит панель под якорем, не выходя за правый край контейнера.
- * В узком контейнере (строка навыка, строка характеристики) панель шире его,
- * поэтому ей разрешено выходить вправо: она остаётся под якорем.
- * Если снизу до края листа места нет (нижние строки навыков), панель раскрывается
- * вверх — лист от этого не удлиняется.
- */
-export function placePopover(pop: Popover, anchor: HTMLElement, container: HTMLElement): void {
-  const rect = anchor.getBoundingClientRect();
-
-  // Скрытую панель нельзя измерить: показываем её на один кадр невидимой.
-  const wasHidden = pop.root.hasAttribute("hidden");
-  if (wasHidden) {
-    pop.root.style.visibility = "hidden";
-    pop.root.removeAttribute("hidden");
-  }
-  const width = pop.root.offsetWidth || 170;
-  const height = pop.root.offsetHeight;
-
-  // Координаты панели отсчитываются от её offsetParent (строка, блок), а место
-  // проверяем по всему листу: снизу может не хватить высоты даже при высоком блоке.
-  const parent = (pop.root.offsetParent as HTMLElement | null) ?? container;
-  const base = parent.getBoundingClientRect();
-  const page = (container.closest(".cs-page") ?? container).getBoundingClientRect();
-
-  const maxLeft = base.width >= width + 40 ? base.width - width - 2 : base.width - 40;
-  const left = Math.max(0, Math.min(rect.left - base.left, maxLeft));
-
-  let top = rect.bottom - base.top + 3;
-  const below = page.bottom - rect.bottom - 3;
-  if (height > below) {
-    const above = rect.top - base.top - height - 3;
-    const minTop = page.top - base.top + 2;
-    top = above >= minTop ? above : Math.max(0, page.bottom - base.top - height - 3);
-  }
-
-  pop.root.style.left = `${left}px`;
-  pop.root.style.top = `${top}px`;
-
-  if (wasHidden) {
-    pop.root.style.visibility = "";
-    pop.root.setAttribute("hidden", "true");
-  }
 }
 /** Строка панели «подпись — управление». */
 export function popRow(label: string, ...controls: Child[]): HTMLElement {
