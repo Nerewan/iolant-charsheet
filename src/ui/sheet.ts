@@ -7,6 +7,7 @@
  */
 
 import { el, type Child, type FieldOptions, hint, numberInput } from "./dom.ts";
+import { TITLE_PAGE, TITLE_SHEET, type TitleArt } from "./title-art.ts";
 
 /** Ширина страницы A4 при 96 dpi. */
 export const PAGE_WIDTH = 794;
@@ -34,33 +35,48 @@ export interface HeaderOptions {
   plain?: boolean;
 }
 
-/** Логотип «Хроники Иоланта» с росчерком. */
-export function logo(): HTMLElement {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "cs-logo-swash");
-  svg.setAttribute("viewBox", "0 0 300 14");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M3 9c38-4 68 2 108 0 30-1.5 58-3 88 0 30 2 62 3 98 1");
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "2.4");
-  path.setAttribute("stroke-linecap", "round");
+/**
+ * Какой заголовок рисовать в шапке: свой у листа «Характеристики»
+ * (две строки и росчерк), общий у остальных листов (одна строка и росчерк).
+ */
+export type LogoVariant = "sheet" | "page";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/**
+ * Заголовок «Хроники Иоланта» — векторный контур из `assets/titles/`.
+ *
+ * Размеры задаёт CSS (`.cs-logo`, `.cs-brand--page .cs-logo`), пропорции — `viewBox`:
+ * на планшете и телефоне контур масштабируется как часть бумаги и не зависит
+ * от разрешения экрана. Цвет — `currentColor`, то есть `--cs-ink` листа.
+ */
+export function logo(variant: LogoVariant = "page"): HTMLElement {
+  const art: TitleArt = variant === "sheet" ? TITLE_SHEET : TITLE_PAGE;
+
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "cs-logo-svg");
+  svg.setAttribute("viewBox", art.viewBox);
+  svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Хроники Иоланта");
+  svg.setAttribute("focusable", "false");
+
+  const path = document.createElementNS(SVG_NS, "path");
+  if (art.transform) path.setAttribute("transform", art.transform);
+  path.setAttribute("d", art.d);
+  // Заливка — цветом текста, даже если тема красит `svg` через `fill`.
+  path.setAttribute("fill", "currentColor");
+  // Без evenodd затягиваются внутренности «о», «д», «а» и петля росчерка.
+  path.setAttribute("fill-rule", "evenodd");
   svg.append(path);
 
-  return el(
-    "div",
-    { cls: "cs-logo" },
-    el("div", { cls: "cs-logo-text", text: "Хроники Иоланта" }),
-    svg,
-  );
+  return el("div", { cls: "cs-logo" }, svg);
 }
 
-/** Шапка листа: логотип слева, поля справа. */
+/** Шапка листа: заголовок слева, поля справа. */
 export function sheetHeader(
   fields: HeaderField[],
-  compact = false,
+  variant: LogoVariant = "page",
   options: HeaderOptions = {},
 ): HTMLElement {
   const grid = el("div", {
@@ -96,8 +112,8 @@ export function sheetHeader(
 
   return el(
     "div",
-    { cls: ["cs-brand", compact ? "cs-brand--compact" : ""].filter(Boolean).join(" ") },
-    logo(),
+    { cls: `cs-brand cs-brand--${variant}` },
+    logo(variant),
     grid,
   );
 }

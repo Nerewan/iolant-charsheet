@@ -41,6 +41,7 @@ export function renderMagic(ctx: SheetContext): HTMLElement {
         value: ctx.character.name,
         onChange: (v) => (ctx.character.name = v),
         onCommit: () => ctx.commit(),
+        wide: true,
       },
     ]),
     el(

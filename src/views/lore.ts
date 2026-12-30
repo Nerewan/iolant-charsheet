@@ -16,7 +16,7 @@ export function renderLore(ctx: SheetContext): HTMLElement {
   return page(
     "cs-sheet-lore",
     sheetHeader([
-      { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
+      { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit(), wide: true },
     ]),
     renderOrigin(ctx),
     renderEvents(ctx),

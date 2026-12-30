@@ -17,9 +17,9 @@ export function renderEquipment(ctx: SheetContext): HTMLElement {
     "cs-sheet-equipment",
     sheetHeader(
       [
-        { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit() },
+        { label: "Имя", value: c.name, onChange: (v) => (c.name = v), onCommit: () => ctx.commit(), wide: true },
       ],
-      true,
+      "page",
     ),
     el(
       "div",

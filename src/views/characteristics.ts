@@ -57,7 +57,7 @@ export function renderCharacteristics(ctx: SheetContext): HTMLElement {
         { label: "Возраст", value: c.header.age, onChange: (v) => (c.header.age = v), onCommit: () => ctx.commit() },
         { label: "Раса", value: c.header.race, onChange: (v) => (c.header.race = v), onCommit: () => ctx.commit() },
       ],
-      false,
+      "sheet",
       { plain: true },
     ),
     el(

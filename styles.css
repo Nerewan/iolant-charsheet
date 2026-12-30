@@ -335,37 +335,38 @@
 }
 
 .cs-logo {
+  /* Ширина снята с бланка: штрих занимает 293 px из 698 контентных. */
   flex: 0 0 auto;
-  width: 250px;
+  width: 293px;
   padding-top: 2px;
 }
 
-.cs-logo-text {
-  font-family: var(--cs-title);
-  font-size: 33px;
-  line-height: 0.95;
-  letter-spacing: 0.01em;
+/* Заголовок — векторный контур: пропорции задаёт viewBox, размер — ширина блока. */
+.cs-logo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
   color: var(--cs-ink);
-  white-space: nowrap;
 }
 
-.cs-logo-swash {
-  display: block;
-  width: 96%;
-  height: 13px;
-  margin-top: 1px;
-  color: var(--cs-ink);
-  opacity: 0.8;
+/* Прочие листы: заголовок в одну строку — по бланку 461 px. */
+.cs-brand--page .cs-logo {
+  width: 461px;
 }
 
 /* Поля шапки прижаты вправо, между логотипом и ними — просвет, как в бланке. */
 .cs-brand-fields {
-  flex: 0 0 296px;
+  flex: 0 0 351px;
   margin-left: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 14px;
   padding-top: 4px;
+}
+
+/* На прочих листах в шапке одно поле «Имя» — уже, чтобы встать у правого края. */
+.cs-brand--page .cs-brand-fields {
+  flex: 0 0 209px;
 }
 
 .cs-line-field--wide {
@@ -411,14 +412,6 @@ input.cs-num.cs-plain-input:focus-visible {
   background: transparent;
   box-shadow: none;
   outline: none;
-}
-
-.cs-brand--compact .cs-logo {
-  width: 300px;
-}
-
-.cs-brand--compact .cs-logo-text {
-  font-size: 29px;
 }
 
 .cs-line-field {
