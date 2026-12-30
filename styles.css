@@ -2733,3 +2733,10 @@ body.is-mobile :is(.cs-page, .cs-pop) :is(input:not([type="checkbox"]), textarea
   border-radius: 0;
   color: var(--cs-ink);
 }
+
+/* На Android WebView шумовой слой с mix-blend-mode внутри масштабируемого
+   листа при появлении клавиатуры (пересчёт transform: scale) может
+   отрисоваться чёрным. На мобильных оставляем чистую бумагу без шума. */
+body.is-mobile .cs-page::after {
+  display: none;
+}
