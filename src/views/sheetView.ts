@@ -30,8 +30,8 @@ const MAX_ZOOM = 2;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
- * Шеврон «<» / «>» для перелистывания: толстая линия с тёмным контуром
- * и светлым сдвигом снизу-справа — тиснение, как у плашек листа.
+ * Шеврон «<» / «>» для перелистывания: одна линия в цвет плашек заголовков,
+ * без тиснения и подсветки — только знак на бумаге.
  */
 function navChevron(direction: "prev" | "next"): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -41,19 +41,16 @@ function navChevron(direction: "prev" | "next"): SVGSVGElement {
   svg.setAttribute("focusable", "false");
   const outer = direction === "prev" ? 8.4 : 3.6;
   const tip = direction === "prev" ? 3.6 : 8.4;
-  const layers: Array<[string, number, number]> = [
-    ["cs-nav-arrow__light", 0.7, 0.7],
-    ["cs-nav-arrow__ink", 0, 0],
-  ];
-  for (const [cls, dx, dy] of layers) {
-    const line = document.createElementNS(SVG_NS, "polyline");
-    line.setAttribute(
-      "points",
-      `${outer + dx},${2.6 + dy} ${tip + dx},${6 + dy} ${outer + dx},${9.4 + dy}`,
-    );
-    line.setAttribute("class", cls);
-    svg.append(line);
-  }
+  const line = document.createElementNS(SVG_NS, "polyline");
+  line.setAttribute("points", `${outer},2.6 ${tip},6 ${outer},9.4`);
+  line.setAttribute("class", "cs-nav-arrow__ink");
+  // Заливка запрещена и атрибутом, и инлайном: темы Obsidian иногда красят
+  // svg целиком, и тогда незамкнутый шеврон превращается в залитый клин.
+  svg.setAttribute("fill", "none");
+  svg.style.fill = "none";
+  line.setAttribute("fill", "none");
+  line.style.fill = "none";
+  svg.append(line);
   return svg;
 }
 
@@ -316,8 +313,10 @@ export class SheetView extends ItemView {
     const scroll = el("div", { cls: "cs-scroll" });
     const stage = el("div", { cls: "cs-stage" });
     const scaler = el("div", { cls: "cs-scaler" });
-    scaler.append(sheet);
-    stage.append(scaler, this.renderNav("prev"), this.renderNav("next"));
+    // Кнопки перелистывания — внутри масштабируемого слоя: они живут в полях
+    // бумаги и на любом масштабе выглядят одинаково относительно листа.
+    scaler.append(sheet, this.renderNav("prev"), this.renderNav("next"));
+    stage.append(scaler);
     scroll.append(stage);
 
     const apply = () => {

@@ -80,6 +80,10 @@
   --cs-positive: #2f6b39;
   --cs-negative: #9c2b26;
   --cs-page-w: 794px;
+  /* Поля листа: по ним же вписаны кнопки перелистывания в верхние углы. */
+  --cs-page-pad-top: 46px;
+  --cs-page-pad-x: 48px;
+  --cs-page-pad-bottom: 30px;
 
   display: flex;
   flex-direction: column;
@@ -121,62 +125,75 @@
 }
 
 /* Стрелки перелистывания: на бумаге, в верхних полях страницы.
-   Без рамки и фона — только объёмный шеврон в цвет листа. */
-.cs-nav {
+   Кнопка целиком занимает прямоугольник поля (ширина полей × верхнее поле),
+   поэтому на любом масштабе выглядит одинаково относительно листа.
+   Фон, рамка и подсветка строго прозрачны — виден только шеврон.
+   Селектор с классом-предком перебивает базовые стили `button` темы
+   (там `button:not(.clickable-icon)` — иначе кнопка получает фон темы). */
+.cs-stage .cs-nav {
   position: absolute;
-  top: 6px;
+  top: 0;
   z-index: 3;
-  width: 24px;
-  height: 24px;
+  width: var(--cs-page-pad-x);
+  height: var(--cs-page-pad-top);
   padding: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  -webkit-appearance: none;
+  appearance: none;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--cs-ink);
+  background-color: transparent;
+  background-image: none;
   box-shadow: none;
-  opacity: 0.6;
+  outline: none;
+  color: var(--cs-bar);
   cursor: pointer;
-  transition: opacity 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.cs-nav:hover,
-.cs-nav:focus-visible {
-  opacity: 1;
+.cs-stage .cs-nav:hover,
+.cs-stage .cs-nav:active,
+.cs-stage .cs-nav:focus,
+.cs-stage .cs-nav:focus-visible {
   background: transparent;
+  background-color: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+  outline: none;
 }
 
 .cs-nav-arrow {
   display: block;
-  width: 17px;
-  height: 17px;
+  width: 85%;
+  height: 85%;
+  fill: none !important;
 }
 
 .cs-nav-arrow polyline {
-  fill: none;
+  /* Только контур: внутри клина между линиями — пусто. */
+  fill: none !important;
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
 
-.cs-nav-arrow__light {
-  stroke: rgba(255, 255, 255, 0.9);
-  stroke-width: 3.2;
-}
-
 .cs-nav-arrow__ink {
-  stroke: var(--cs-ink, #1d1d1b);
+  /* Толстый вариант: на листе ≈9 px, на телефоне ≈4 px.
+     Заполнения нет — только обводка в цвет плашек заголовков. */
+  stroke: var(--cs-bar, #6a6b6a);
   stroke-width: 2.8;
 }
 
 .cs-nav--prev {
-  left: 6px;
+  left: 0;
 }
 
 .cs-nav--next {
-  right: 6px;
+  right: 0;
 }
 
 .cs-empty-state {
@@ -250,7 +267,7 @@
   min-height: 1123px;
   display: flex;
   flex-direction: column;
-  padding: 46px 48px 30px;
+  padding: var(--cs-page-pad-top) var(--cs-page-pad-x) var(--cs-page-pad-bottom);
   background-color: var(--cs-paper);
   background-image:
     radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 62%),
@@ -2608,29 +2625,9 @@ input.cs-event-text {
     padding: 8px 4px 24px;
   }
 
-  .cs-nav {
-    top: 6px;
-    width: 32px;
-    height: 32px;
-    opacity: 1;
-  }
-
-  .cs-nav-arrow {
-    width: 21px;
-    height: 21px;
-  }
-
   /* На телефоне окно не должно упираться в края экрана. */
   .cs-pop {
     --cs-pop-zoom: 1.3;
-  }
-
-  .cs-nav--prev {
-    left: 6px;
-  }
-
-  .cs-nav--next {
-    right: 6px;
   }
 
   .cs-page {
